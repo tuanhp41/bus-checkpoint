@@ -38,6 +38,7 @@ label.k{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bo
 #cp b{font-size:52px;font-weight:800;line-height:1;letter-spacing:-.03em}
 #cp span{font-size:14px;font-weight:600;letter-spacing:.02em;opacity:.9}
 @keyframes pulse{0%{transform:scale(.92);opacity:.9}100%{transform:scale(1.12);opacity:0}}
+#last{min-height:20px;color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
 #log{background:var(--s1);border:1px solid var(--line);border-radius:22px;padding:18px 16px 14px;flex:1}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
 .bar h2{margin:0;font-size:18px;font-weight:700;letter-spacing:-.01em}
@@ -93,6 +94,7 @@ label.k{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bo
   <p id="hint">Chọn tuyến để bắt đầu ghi điểm dừng</p>
   <div id="cpwrap" hidden>
     <div class="ring"><button id="cp" type="button"><b id="cpRoute">A1</b><span id="cpNext">Điểm dừng</span></button></div>
+    <div id="last"></div>
   </div>
 
   <section id="log">
@@ -163,6 +165,8 @@ function renderList(){
   }).join('');
   $('empty').hidden=shown.length>0;
   const today=st.day===dayOf(new Date());
+  const l=today&&all.find(e=>e.route===st.route);
+  $('last').textContent=l?`Điểm dừng ${stop[l.id]} : ${hm(new Date(l.at))}`:'';
   $('cpNext').textContent=today&&st.route?`Điểm dừng ${(count[st.route]||0)+1}`:'Điểm dừng';
 }
 // Số điểm dừng: đếm theo từng tuyến trong một ngày, sớm nhất là 1 (sang ngày mới tự về 1)
