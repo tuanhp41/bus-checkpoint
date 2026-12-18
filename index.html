@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0d12">
 <meta name="color-scheme" content="dark">
-<title>Checkpoint lộ trình</title>
+<title>Điểm dừng lộ trình</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -48,7 +48,8 @@ label.k{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bo
 #chips button{flex:none;height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--s2);font-weight:600;font-size:14px;color:var(--mute)}
 #chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 #list{list-style:none;margin:0;padding:0}
-#list li{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;padding:12px 0 12px 22px}
+#list li{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 12px;padding:12px 0 12px 24px}
+#list li .tag{justify-self:start}
 #list li::before{content:"";position:absolute;left:5px;top:0;bottom:0;width:2px;background:var(--line)}
 #list li:first-child::before{top:50%}
 #list li:last-child::before{bottom:50%}
@@ -75,7 +76,7 @@ label.k{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bo
 <main>
   <header>
     <div>
-      <h1>Checkpoint lộ trình</h1>
+      <h1>Điểm dừng lộ trình</h1>
       <p id="today">Hôm nay</p>
     </div>
     <div id="clock">--h--</div>
@@ -94,9 +95,9 @@ label.k{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bo
     </div>
   </div>
 
-  <p id="hint">Chọn tuyến để bắt đầu ghi checkpoint</p>
+  <p id="hint">Chọn tuyến để bắt đầu ghi điểm dừng</p>
   <div id="cpwrap" hidden>
-    <div class="ring"><button id="cp" type="button"><b id="cpRoute">A1</b><span>Checkpoint</span></button></div>
+    <div class="ring"><button id="cp" type="button"><b id="cpRoute">A1</b><span id="cpNext">Điểm dừng</span></button></div>
     <div id="last"></div>
   </div>
 
@@ -107,7 +108,7 @@ label.k{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bo
     </div>
     <div id="chips" role="group" aria-label="Lọc theo tuyến"></div>
     <ul id="list"></ul>
-    <p id="empty">Chưa có checkpoint nào trong ngày này.</p>
+    <p id="empty">Chưa có điểm dừng nào trong ngày này.</p>
     <div class="foot">
       <span id="note">Đang khởi động…</span>
       <button id="copy" type="button">Sao chép</button>
@@ -157,25 +158,35 @@ function renderList(){
   const all=rows();
   const cnt=r=>all.filter(e=>r==='all'||e.route===r).length;
   $('chips').innerHTML=['all',...ROUTES].map(r=>`<button type="button" data-f="${r}" aria-pressed="${st.filter===r}">${r==='all'?'Tất cả':r} · ${cnt(r)}</button>`).join('');
-  const prev={},gap={};
-  [...all].reverse().forEach(e=>{gap[e.id]=prev[e.route]!=null?Math.round((e.at-prev[e.route])/60000):null;prev[e.route]=e.at});
+  const {stop,gap,count}=numbering(all);
   const shown=all.filter(e=>st.filter==='all'||e.route===st.filter);
   $('list').innerHTML=shown.map(e=>{
     const d=new Date(e.at),g=gap[e.id];
     const pend=sb&&!remote.has(e.id);
-    return `<li><div><span class="t">${hm(d)}<small>:${pad(d.getSeconds())}</small></span>
-      <span class="gap${pend?' pend':''}">${pend?'Chờ gửi · ':''}${g==null?'Lần đầu trong ngày':`+${g} phút so với lần trước`}</span></div>
-      <span></span><span class="tag">${esc(e.route)}</span></li>`;
+    return `<li><span class="tag">${esc(e.route)} · Điểm dừng ${stop[e.id]}</span><span></span>
+      <span class="t">${hm(d)}<small>:${pad(d.getSeconds())}</small></span><span></span>
+      <span class="gap${pend?' pend':''}">${pend?'Chờ gửi · ':''}${g==null?'Điểm dừng đầu tiên trong ngày':`+${g} phút so với điểm dừng ${stop[e.id]-1}`}</span></li>`;
   }).join('');
   $('empty').hidden=shown.length>0;
-  const l=st.day===dayOf(new Date())&&all.find(e=>e.route===st.route);
-  $('last').innerHTML=l?`Lần gần nhất ${esc(l.route)}: <b>${hm(new Date(l.at))}</b>`:'';
+  const today=st.day===dayOf(new Date());
+  const l=today&&all.find(e=>e.route===st.route);
+  $('last').innerHTML=l?`Gần nhất: ${esc(l.route)} · Điểm dừng ${stop[l.id]} lúc <b>${hm(new Date(l.at))}</b>`:'';
+  $('cpNext').textContent=today&&st.route?`Điểm dừng ${(count[st.route]||0)+1}`:'Điểm dừng';
   status();
+}
+// Số điểm dừng: đếm theo từng tuyến trong một ngày, sớm nhất là 1 (sang ngày mới tự về 1)
+function numbering(all){
+  const stop={},gap={},count={},prev={};
+  [...all].sort((a,b)=>a.at-b.at).forEach(e=>{
+    count[e.route]=(count[e.route]||0)+1;stop[e.id]=count[e.route];
+    gap[e.id]=prev[e.route]!=null?Math.round((e.at-prev[e.route])/60000):null;prev[e.route]=e.at;
+  });
+  return {stop,gap,count};
 }
 function status(){
   const p=pending().length,n=$('note');
   n.textContent=!sb?'Chỉ lưu trên máy này'
-    :p?`${p} checkpoint chờ gửi`
+    :p?`${p} điểm dừng chờ gửi`
     :loaded?'Đã đồng bộ Supabase':'Đang tải…';
   n.className=!sb||p?'warn':loaded?'ok':'';
 }
@@ -225,7 +236,8 @@ function checkpoint(){
   $('cp').classList.add('hit');setTimeout(()=>$('cp').classList.remove('hit'),140);
   if(st.day!==e.day){st.day=e.day;$('day').value=e.day;$('day').max=e.day;remote=new Map();loaded=false;fetchDay()}
   renderList();
-  toast(`Đã ghi ${e.route} · ${hm(now)}:${pad(now.getSeconds())}`);
+  const n=numbering(rows()).stop[e.id];
+  toast(`Đã ghi ${e.route} · ${n?`Điểm dừng ${n} · `:''}${hm(now)}:${pad(now.getSeconds())}`);
   flush();
 }
 
@@ -234,8 +246,9 @@ $('chips').addEventListener('click',ev=>{const b=ev.target.closest('[data-f]');i
 $('cp').addEventListener('click',checkpoint);
 $('day').addEventListener('change',()=>{if(!$('day').value)return;st.day=$('day').value;remote=new Map();loaded=false;renderList();fetchDay()});
 $('copy').addEventListener('click',async()=>{
-  const list=rows().filter(e=>st.filter==='all'||e.route===st.filter).reverse();
-  const txt=list.map(e=>{const d=new Date(e.at);return `${e.route} - ${hm(d)}:${pad(d.getSeconds())}`}).join('\n');
+  const all=rows(),{stop}=numbering(all);
+  const list=all.filter(e=>st.filter==='all'||e.route===st.filter).reverse();
+  const txt=list.map(e=>{const d=new Date(e.at);return `${e.route} - Điểm dừng ${stop[e.id]} - ${hm(d)}:${pad(d.getSeconds())}`}).join('\n');
   try{await navigator.clipboard.writeText(`Ngày ${st.day}\n${txt}`);toast(`Đã sao chép ${list.length} dòng`)}catch{toast('Trình duyệt không cho sao chép')}
 });
 addEventListener('online',()=>{flush();fetchDay()});
