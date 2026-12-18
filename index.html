@@ -121,14 +121,14 @@ label.k{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bo
       <h2>Giờ chạy đã ghi</h2>
       <div class="acts">
         <input id="day" type="date" aria-label="Ngày xem">
-        <button id="edit" class="btn" type="button" hidden>Sửa</button>
+        <button id="edit" class="btn" type="button" hidden>Admin</button>
       </div>
     </div>
     <div id="editbar" hidden>
       <label><input id="all" class="pick" type="checkbox"> Chọn tất cả</label>
       <div class="acts">
         <button id="del" class="btn red" type="button" disabled>Xoá</button>
-        <button id="done" class="btn" type="button">Xong</button>
+        <button id="done" class="btn" type="button">Thoát admin</button>
       </div>
     </div>
     <div id="confirm" hidden>
@@ -147,10 +147,10 @@ label.k{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bo
 <div id="toast" role="status"></div>
 <div id="pinbox" hidden>
   <form id="pinform" autocomplete="off">
-    <h3>Nhập mật khẩu để sửa</h3>
-    <input id="pin" type="password" inputmode="numeric" autocomplete="off" aria-label="Mật khẩu sửa">
+    <h3>Đăng nhập admin</h3>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off" aria-label="Mật khẩu admin">
     <p id="pinerr"></p>
-    <div><button id="pincancel" class="btn" type="button">Huỷ</button><button id="pinok" class="btn red" type="submit">Mở khoá</button></div>
+    <div><button id="pincancel" class="btn" type="button">Huỷ</button><button id="pinok" class="btn red" type="submit">Đăng nhập</button></div>
   </form>
 </div>
 
@@ -170,7 +170,7 @@ const uuid=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-10
 
 const st={route:null,filter:'all',day:dayOf(new Date())};
 let sb=null,remote=new Map(),loaded=false,toastT=null,busy=false,flushing=false;
-let editing=false,pin=null,sel=new Set(),shownIds=[];
+let editing=false,pin=null,sel=new Set(),shownIds=[],locs=new Map();  // editing = đang ở chế độ admin
 
 /* ---- bộ nhớ trên máy: hàng chờ gửi + chế độ không có Supabase ---- */
 const loadLocal=()=>{try{return JSON.parse(localStorage.getItem(LS)||'[]')}catch{return []}};
@@ -179,7 +179,7 @@ let local=loadLocal();
 local.forEach(e=>{if(e.geo==='wait')delete e.geo});  // trang bị tải lại khi đang lấy GPS: gửi không kèm vị trí
 try{const r=localStorage.getItem(LSR);if(ROUTES.includes(r))st.route=r}catch{}
 
-const pending=()=>local.filter(e=>!e.synced);
+const pending=()=>local.filter(e=>!e.synced||(e.lat!=null&&!e.locSynced));
 function rows(){
   const m=new Map();
   if(sb) remote.forEach((v,k)=>m.set(k,v));
@@ -204,8 +204,10 @@ function renderList(){
   $('list').innerHTML=shown.map(e=>{
     const d=new Date(e.at),g=gap[e.id];
     const pend=sb&&!remote.has(e.id);
-    const lat=Number(e.lat),lng=Number(e.lng);
-    const loc=e.lat!=null&&isFinite(lat)&&isFinite(lng)?` · <a href="https://www.google.com/maps?q=${lat},${lng}" target="_blank" rel="noopener">Vị trí${e.acc!=null?` ±${Math.round(Number(e.acc))} m`:''}</a>`:'';
+    // GPS chỉ hiện cho admin (đọc qua hàm admin_locations); máy vừa bấm cũng chỉ hiện khi đang là admin
+    const L=editing?(locs.get(e.id)||(e.lat!=null?e:null)):null;
+    const lat=L?Number(L.lat):NaN,lng=L?Number(L.lng):NaN;
+    const loc=editing?(isFinite(lat)&&isFinite(lng)?` · <a href="https://www.google.com/maps?q=${lat},${lng}" target="_blank" rel="noopener">Vị trí${L.acc!=null?` ±${Math.round(Number(L.acc))} m`:''}</a>`:' · Không có GPS'):'';
     const cb=editing?`<input type="checkbox" class="pick" data-id="${esc(e.id)}"${sel.has(e.id)?' checked':''} aria-label="Chọn ${esc(e.route)} điểm dừng ${stop[e.id]}">`:'';
     return `<li class="${editing&&sel.has(e.id)?'on':''}">${cb}<div class="info"><span class="tag">${esc(e.route)} · Điểm dừng ${stop[e.id]}</span>
       <span class="t">${hm(d)}<small>:${pad(d.getSeconds())}</small></span>
@@ -235,34 +237,49 @@ function toast(msg){
 }
 
 /* ---- Supabase ---- */
-const toRow=r=>({id:r.id,route:r.route,at:Date.parse(r.at),day:r.day,lat:r.lat,lng:r.lng,acc:r.acc});
+const toRow=r=>({id:r.id,route:r.route,at:Date.parse(r.at),day:r.day});
+async function fetchLocs(){
+  if(!sb||!editing||!pin)return;
+  const day=st.day;
+  const {data,error}=await sb.rpc('admin_locations',{p_day:day,p_pin:pin});
+  if(error||day!==st.day||!editing)return;
+  locs=new Map((data||[]).map(r=>[r.id,r]));renderList();
+}
 async function fetchDay(){
   if(!sb)return;
   const day=st.day;
-  const {data,error}=await sb.from(TABLE).select('id,route,at,day,lat,lng,acc').eq('day',day).order('at',{ascending:false}).limit(1000);
+  fetchLocs();
+  const {data,error}=await sb.from(TABLE).select('id,route,at,day').eq('day',day).order('at',{ascending:false}).limit(1000);
   if(error||day!==st.day){renderList();return}
   remote=new Map(data.map(r=>[r.id,toRow(r)]));loaded=true;
   local.forEach(e=>{if(remote.has(e.id))e.synced=true});saveLocal();
   renderList();
 }
 async function pushOne(e){
-  const row={id:e.id,route:e.route,at:new Date(e.at).toISOString(),day:e.day};
-  if(e.lat!=null){row.lat=e.lat;row.lng=e.lng;row.acc=e.acc}
-  const {error}=await sb.from(TABLE).insert(row);
-  if(!error||error.code==='23505'){e.synced=true;saveLocal();if(e.day===st.day)remote.set(e.id,{id:e.id,route:e.route,at:e.at,day:e.day,lat:e.lat,lng:e.lng,acc:e.acc});return true}
-  return false;
+  if(!e.synced){
+    const {error}=await sb.from(TABLE).insert({id:e.id,route:e.route,at:new Date(e.at).toISOString(),day:e.day});
+    if(error&&error.code!=='23505')return false;
+    e.synced=true;saveLocal();if(e.day===st.day)remote.set(e.id,{id:e.id,route:e.route,at:e.at,day:e.day});
+  }
+  // GPS vào bảng riêng: web chỉ được thêm, không đọc được (admin đọc qua admin_locations)
+  if(e.lat!=null&&!e.locSynced){
+    const {error}=await sb.from('checkpoint_locations').insert({id:e.id,lat:e.lat,lng:e.lng,acc:e.acc});
+    if(error&&error.code!=='23505')return false;
+    e.locSynced=true;saveLocal();
+  }
+  return true;
 }
 async function flush(){
   if(!sb||flushing)return;flushing=true;
   try{for(const e of pending()){if(e.geo==='wait')continue;if(!await pushOne(e))break}}catch{}
   flushing=false;
   // dọn bản đã gửi cũ hơn 3 ngày khỏi máy
-  const cut=Date.now()-3*864e5;local=local.filter(e=>!e.synced||e.at>cut);saveLocal();
+  const cut=Date.now()-3*864e5;local=local.filter(e=>pending().includes(e)||e.at>cut);saveLocal();
   renderList();
 }
 function live(){
   sb.channel('cp-live').on('postgres_changes',{event:'INSERT',schema:'public',table:TABLE},p=>{
-    if(p.new&&p.new.day===st.day){remote.set(p.new.id,toRow(p.new));renderList()}
+    if(p.new&&p.new.day===st.day){remote.set(p.new.id,toRow(p.new));renderList();if(editing)setTimeout(fetchLocs,4000)}
   }).on('postgres_changes',{event:'DELETE',schema:'public',table:TABLE},p=>{
     const id=p.old&&p.old.id;if(!id)return;
     remote.delete(id);sel.delete(id);local=local.filter(e=>e.id!==id);saveLocal();renderList();
@@ -286,12 +303,13 @@ function getFix(){
   });
 }
 
-/* ---- chế độ Sửa (mật khẩu kiểm trên Supabase) ---- */
+/* ---- chế độ admin: xem GPS + xoá (mật khẩu kiểm trên Supabase) ---- */
 function openPin(){$('pin').value='';$('pinerr').textContent='';$('pinbox').hidden=false;setTimeout(()=>$('pin').focus(),50)}
 function closePin(){$('pinbox').hidden=true;$('pin').value=''}
 function setEditing(on){
-  editing=on;if(!on){pin=null;sel.clear();$('confirm').hidden=true}
+  editing=on;if(!on){pin=null;sel.clear();locs=new Map();$('confirm').hidden=true}
   $('editbar').hidden=!on;$('edit').hidden=on||!sb;renderList();
+  if(on)fetchLocs();
 }
 async function doDelete(){
   const ids=[...sel];if(!ids.length)return;
@@ -300,7 +318,7 @@ async function doDelete(){
   if(server.length){
     const {error}=await sb.rpc('delete_checkpoints',{p_ids:server,p_pin:pin});
     $('cyes').disabled=false;
-    if(error){toast(String(error.message).includes('sai_mat_khau')?'Sai mật khẩu, mở lại chế độ Sửa':'Không xoá được, thử lại');if(String(error.message).includes('sai_mat_khau'))setEditing(false);return}
+    if(error){toast(String(error.message).includes('sai_mat_khau')?'Sai mật khẩu, đăng nhập admin lại':'Không xoá được, thử lại');if(String(error.message).includes('sai_mat_khau'))setEditing(false);return}
   }
   $('cyes').disabled=false;
   local=local.filter(e=>!sel.has(e.id));saveLocal();ids.forEach(id=>remote.delete(id));
