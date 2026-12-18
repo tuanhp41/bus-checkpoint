@@ -38,8 +38,6 @@ label.k{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bo
 #cp b{font-size:52px;font-weight:800;line-height:1;letter-spacing:-.03em}
 #cp span{font-size:14px;font-weight:600;letter-spacing:.02em;opacity:.9}
 @keyframes pulse{0%{transform:scale(.92);opacity:.9}100%{transform:scale(1.12);opacity:0}}
-#last{min-height:22px;color:var(--mute);font-size:14px}
-#last b{color:var(--ink);font-weight:600}
 #log{background:var(--s1);border:1px solid var(--line);border-radius:22px;padding:18px 16px 14px;flex:1}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
 .bar h2{margin:0;font-size:18px;font-weight:700;letter-spacing:-.01em}
@@ -63,9 +61,6 @@ label.k{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bo
 .tag{font-size:14px;font-weight:700;padding:6px 10px;border-radius:10px;background:rgb(79 124 255/.14);color:var(--acc2);border:1px solid rgb(79 124 255/.3)}
 #empty{margin:0;padding:26px 0;text-align:center;color:var(--mute);font-size:15px}
 .foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
-#note{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:8px}
-#note::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mute);flex:none}
-#note.ok::before{background:#3ddc97}#note.warn::before{background:var(--warn)}
 #copy{height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--s2);font-weight:600;font-size:14px}
 #toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom,0px));transform:translate(-50%,180%);background:var(--ink);color:var(--bg);border-radius:14px;padding:13px 18px;width:min(92vw,420px);transition:transform .25s cubic-bezier(.2,.9,.3,1.2);z-index:5;font-weight:600;text-align:center;box-shadow:0 16px 40px rgb(0 0 0/.5)}
 #toast.on{transform:translate(-50%,0)}
@@ -98,7 +93,6 @@ label.k{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bo
   <p id="hint">Chọn tuyến để bắt đầu ghi điểm dừng</p>
   <div id="cpwrap" hidden>
     <div class="ring"><button id="cp" type="button"><b id="cpRoute">A1</b><span id="cpNext">Điểm dừng</span></button></div>
-    <div id="last"></div>
   </div>
 
   <section id="log">
@@ -110,7 +104,7 @@ label.k{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bo
     <ul id="list"></ul>
     <p id="empty">Chưa có điểm dừng nào trong ngày này.</p>
     <div class="foot">
-      <span id="note">Đang khởi động…</span>
+      <span></span>
       <button id="copy" type="button">Sao chép</button>
     </div>
   </section>
@@ -169,10 +163,7 @@ function renderList(){
   }).join('');
   $('empty').hidden=shown.length>0;
   const today=st.day===dayOf(new Date());
-  const l=today&&all.find(e=>e.route===st.route);
-  $('last').innerHTML=l?`Gần nhất: ${esc(l.route)} · Điểm dừng ${stop[l.id]} lúc <b>${hm(new Date(l.at))}</b>`:'';
   $('cpNext').textContent=today&&st.route?`Điểm dừng ${(count[st.route]||0)+1}`:'Điểm dừng';
-  status();
 }
 // Số điểm dừng: đếm theo từng tuyến trong một ngày, sớm nhất là 1 (sang ngày mới tự về 1)
 function numbering(all){
@@ -182,13 +173,6 @@ function numbering(all){
     gap[e.id]=prev[e.route]!=null?Math.round((e.at-prev[e.route])/60000):null;prev[e.route]=e.at;
   });
   return {stop,gap,count};
-}
-function status(){
-  const p=pending().length,n=$('note');
-  n.textContent=!sb?'Chỉ lưu trên máy này'
-    :p?`${p} điểm dừng chờ gửi`
-    :loaded?'Đã đồng bộ Supabase':'Đang tải…';
-  n.className=!sb||p?'warn':loaded?'ok':'';
 }
 function toast(msg){
   $('toast').textContent=msg;$('toast').classList.add('on');
