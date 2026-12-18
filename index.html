@@ -38,6 +38,8 @@ label.k{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bo
 #cp b{font-size:52px;font-weight:800;line-height:1;letter-spacing:-.03em}
 #cp span{font-size:14px;font-weight:600;letter-spacing:.02em;opacity:.9}
 @keyframes pulse{0%{transform:scale(.92);opacity:.9}100%{transform:scale(1.12);opacity:0}}
+#cp.wait{background:#222a3f;color:var(--mute);box-shadow:0 0 0 8px rgb(79 124 255/.06)}
+#cp.wait b{color:var(--ink)}
 #last{min-height:20px;color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
 #log{background:var(--s1);border:1px solid var(--line);border-radius:22px;padding:18px 16px 14px;flex:1}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
@@ -216,7 +218,7 @@ function renderList(){
   const today=st.day===dayOf(new Date());
   const l=today&&all.find(e=>e.route===st.route);
   $('last').textContent=l?`Điểm dừng ${stop[l.id]} : ${hm(new Date(l.at))}`:'';
-  $('cpNext').textContent=today&&st.route?`Điểm dừng ${(count[st.route]||0)+1}`:'Điểm dừng';
+  renderCp();
 }
 // Số điểm dừng: đếm theo từng tuyến trong một ngày, sớm nhất là 1 (sang ngày mới tự về 1)
 function numbering(all){
@@ -254,6 +256,12 @@ async function fetchDay(){
 async function pushOne(e){
   if(!e.synced){
     const {error}=await sb.from(TABLE).insert({id:e.id,route:e.route,at:new Date(e.at).toISOString(),day:e.day});
+    if(error&&String(error.message).includes('chua_du_2_phut')){
+      // máy khác đã ghi tuyến này trong vòng 2 phút → bỏ lần bấm này
+      local=local.filter(x=>x.id!==e.id);saveLocal();renderList();
+      toast(`${e.route}: bỏ lần bấm ${hm(new Date(e.at))} vì chưa cách điểm dừng trước 2 phút`);
+      return true;
+    }
     if(error&&error.code!=='23505')return false;
     e.synced=true;saveLocal();if(e.day===st.day)remote.set(e.id,{id:e.id,route:e.route,at:e.at,day:e.day});
   }
@@ -324,8 +332,29 @@ async function doDelete(){
 }
 
 /* ---- thao tác ---- */
+// Điều kiện: hai điểm dừng cùng tuyến cách nhau ít nhất 2 phút (Supabase cũng chặn bằng trigger cp_min_gap)
+const GAP=120000;
+function cooldown(route){
+  const today=dayOf(new Date()),seen=new Set();
+  const mine=[...(st.day===today?remote.values():[]),...local]
+    .filter(e=>e.route===route&&e.day===today&&!seen.has(e.id)&&seen.add(e.id));
+  const last=mine.reduce((m,e)=>Math.max(m,e.at),0);
+  return {left:last?GAP-(Date.now()-last):0,count:mine.length,today:st.day===today};
+}
+const mmss=ms=>{const s=Math.ceil(ms/1000);return `${Math.floor(s/60)}:${pad(s%60)}`};
+function renderCp(){
+  if(!st.route)return;
+  const c=cooldown(st.route),b=$('cp');
+  b.classList.toggle('wait',c.left>0);
+  $('cpNext').textContent=c.left>0?`Chờ ${mmss(c.left)}`:c.today?`Điểm dừng ${c.count+1}`:'Điểm dừng';
+}
 function checkpoint(){
   if(!st.route||busy)return;
+  const c=cooldown(st.route);
+  if(c.left>0){
+    try{navigator.vibrate&&navigator.vibrate([30,60,30])}catch{}
+    toast(`Chưa đủ 2 phút từ điểm dừng trước · còn ${mmss(c.left)}`);return;
+  }
   busy=true;setTimeout(()=>busy=false,800);
   const now=new Date();
   const e={id:uuid(),route:st.route,at:now.getTime(),day:dayOf(now),synced:false};
@@ -387,6 +416,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){flush();f
 /* ---- đồng hồ ---- */
 function tick(){
   const d=new Date();
+  renderCp();
   $('clock').innerHTML=`${hm(d)}<small>:${pad(d.getSeconds())}</small>`;
   $('today').textContent=d.toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'numeric',year:'numeric'});
 }
