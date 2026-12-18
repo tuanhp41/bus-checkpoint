@@ -39,6 +39,13 @@ label.k{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bo
 #cp span{font-size:14px;font-weight:600;letter-spacing:.02em;opacity:.9}
 @keyframes pulse{0%{transform:scale(.92);opacity:.9}100%{transform:scale(1.12);opacity:0}}
 #last{min-height:20px;color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
+.gpsb{height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--s1);font-size:13px;font-weight:600;color:var(--mute);display:inline-flex;align-items:center;gap:8px}
+.gpsb::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mute)}
+.gpsb.granted{color:#7ee2b0}.gpsb.granted::before{background:#3ddc97}
+.gpsb.prompt,.gpsb.unknown{color:var(--acc2);border-color:rgb(79 124 255/.45)}.gpsb.prompt::before,.gpsb.unknown::before{background:var(--acc)}
+.gpsb.denied{color:var(--warn)}.gpsb.denied::before{background:var(--warn)}
+.gpsb[hidden],#gpshelp[hidden]{display:none}
+#gpshelp{margin:0;max-width:340px;text-align:center;font-size:13px;color:var(--mute)}
 #log{background:var(--s1);border:1px solid var(--line);border-radius:22px;padding:18px 16px 14px;flex:1}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
 .bar h2{margin:0;font-size:18px;font-weight:700;letter-spacing:-.01em}
@@ -114,15 +121,14 @@ label.k{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bo
   <div id="cpwrap" hidden>
     <div class="ring"><button id="cp" type="button"><b id="cpRoute">A1</b><span id="cpNext">Điểm dừng</span></button></div>
     <div id="last"></div>
+    <button id="gps" class="gpsb" type="button" hidden></button>
+    <p id="gpshelp" hidden>Trình duyệt đang chặn vị trí. Android (Chrome): bấm biểu tượng bên trái thanh địa chỉ → Quyền → Vị trí → Cho phép. iPhone: Cài đặt → Quyền riêng tư → Dịch vụ định vị → bật, và Safari → "Khi dùng ứng dụng". Nếu đang mở link trong Zalo/Messenger, hãy mở bằng Chrome hoặc Safari.</p>
   </div>
 
   <section id="log">
     <div class="bar">
       <h2>Giờ chạy đã ghi</h2>
-      <div class="acts">
-        <input id="day" type="date" aria-label="Ngày xem">
-        <button id="edit" class="btn" type="button" hidden>Admin</button>
-      </div>
+      <input id="day" type="date" aria-label="Ngày xem">
     </div>
     <div id="editbar" hidden>
       <label><input id="all" class="pick" type="checkbox"> Chọn tất cả</label>
@@ -139,7 +145,7 @@ label.k{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bo
     <ul id="list"></ul>
     <p id="empty">Chưa có điểm dừng nào trong ngày này.</p>
     <div class="foot">
-      <span></span>
+      <button id="edit" class="btn" type="button" hidden>Admin</button>
       <button id="copy" type="button">Sao chép</button>
     </div>
   </section>
@@ -287,19 +293,34 @@ function live(){
 }
 
 /* ---- GPS: chỉ ghi khi người dùng cho phép vị trí trên trình duyệt ---- */
-let geoAsked=false;
-function askGeo(){  // gọi khi chọn tuyến để trình duyệt hỏi quyền sớm
-  if(geoAsked||!navigator.geolocation)return;geoAsked=true;
-  navigator.geolocation.getCurrentPosition(()=>{},()=>{},{enableHighAccuracy:true,timeout:15000,maximumAge:60000});
+let geoAsked=false,geoState=navigator.geolocation?'unknown':'none';
+const GEO_TXT={granted:'GPS đang bật',prompt:'Bấm để bật GPS',unknown:'Bấm để bật GPS',denied:'GPS bị chặn · xem cách mở',none:'Máy không hỗ trợ GPS'};
+function renderGeo(){
+  const b=$('gps');b.hidden=false;b.textContent=GEO_TXT[geoState]||GEO_TXT.unknown;b.className='gpsb '+geoState;
+  if(geoState!=='denied')$('gpshelp').hidden=true;
 }
+async function geoInit(){  // đọc trạng thái quyền vị trí (Chrome, Safari 16+)
+  renderGeo();
+  try{const p=await navigator.permissions.query({name:'geolocation'});geoState=p.state;p.onchange=()=>{geoState=p.state;renderGeo()}}catch{}
+  renderGeo();
+}
+function requestGeo(fromTap){  // gọi trong lúc người dùng bấm → trình duyệt hiện hộp hỏi quyền
+  if(!navigator.geolocation)return;
+  if(!fromTap&&geoAsked)return;geoAsked=true;
+  navigator.geolocation.getCurrentPosition(
+    p=>{geoState='granted';renderGeo();if(fromTap)toast(`Đã bật GPS · sai số ±${Math.round(p.coords.accuracy)} m`)},
+    err=>{if(err.code===1){geoState='denied';renderGeo();if(fromTap)$('gpshelp').hidden=false}else if(fromTap)toast('Chưa lấy được vị trí, thử ra chỗ thoáng')},
+    {enableHighAccuracy:true,timeout:15000,maximumAge:60000});
+}
+const askGeo=()=>{if(geoState!=='granted'&&geoState!=='denied')requestGeo(false)};
 function getFix(){
   return new Promise(res=>{
     if(!navigator.geolocation)return res(null);
     let done=false;const end=v=>{if(!done){done=true;clearTimeout(t);res(v)}};
     const t=setTimeout(()=>end(null),7000);
     navigator.geolocation.getCurrentPosition(
-      p=>end({lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6),acc:Math.round(p.coords.accuracy)}),
-      ()=>end(null),{enableHighAccuracy:true,timeout:6500,maximumAge:30000});
+      p=>{if(geoState!=='granted'){geoState='granted';renderGeo()}end({lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6),acc:Math.round(p.coords.accuracy)})},
+      err=>{if(err&&err.code===1&&geoState!=='denied'){geoState='denied';renderGeo()}end(null)},{enableHighAccuracy:true,timeout:6500,maximumAge:30000});
   });
 }
 
@@ -349,6 +370,9 @@ function checkpoint(){
 
 $('route').addEventListener('change',()=>{const r=$('route').value;st.route=ROUTES.includes(r)?r:null;try{localStorage.setItem(LSR,st.route||'')}catch{}renderRoutes();renderList();if(st.route)askGeo()});
 $('edit').addEventListener('click',openPin);
+$('gps').addEventListener('click',()=>{if(geoState==='denied'){$('gpshelp').hidden=!$('gpshelp').hidden;requestGeo(true)}else requestGeo(true)});
+// lần chạm đầu tiên trên trang cũng xin quyền vị trí (một số máy chỉ hỏi khi có thao tác chạm)
+addEventListener('pointerdown',()=>askGeo(),{once:true,capture:true});
 $('pincancel').addEventListener('click',closePin);
 $('pinform').addEventListener('submit',async ev=>{
   ev.preventDefault();
@@ -400,6 +424,7 @@ if(cfg.url&&cfg.anonKey&&window.supabase){
   try{sb=window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{persistSession:false}})}catch{sb=null}
 }
 $('edit').hidden=!sb;
+geoInit();
 renderRoutes();renderList();
 if(sb){fetchDay().then(flush);live();setInterval(()=>{flush();fetchDay()},30000)}
 }
