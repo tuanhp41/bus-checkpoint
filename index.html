@@ -3,83 +3,100 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#d7261e">
-<title>Check point tuyến xe</title>
+<meta name="theme-color" content="#0b0d12">
+<meta name="color-scheme" content="dark">
+<title>Checkpoint lộ trình</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15110f);--ink:light-dark(#141414,#f4f1ee);--mute:light-dark(#5d5a57,#b3ada8);--line:light-dark(#e6e2de,#2e2825);--red:#d7261e;--redd:light-dark(#b01c15,#ff5a4f);--sun:#ffc81e;--card:light-dark(#f6f3f0,#211b18)}
+:root{color-scheme:dark;--bg:#0b0d12;--s1:#12151c;--s2:#191d26;--line:#252a36;--ink:#f3f5f9;--mute:#8a93a6;--acc:#4f7cff;--acc2:#7aa0ff;--warn:#ff8a5c}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-button{font:inherit;color:inherit;cursor:pointer}
-button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
-main{max-width:520px;margin:0 auto;min-height:100%;display:flex;flex-direction:column}
-header{background:var(--red);color:#fff;padding:max(18px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 22px max(16px,env(safe-area-inset-left,0px));display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
-h1{font:700 34px/1.05 "Barlow Condensed",sans-serif;margin:0}
-header p{margin:4px 0 0;font-size:14px;opacity:.9}
-#clock{font:700 40px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
-#clock small{font-size:22px;opacity:.75}
-section{padding:18px 16px}
-h2{font:600 15px/1.3 Inter,sans-serif;margin:0 0 10px;color:var(--mute)}
-#route{width:100%;height:64px;border-radius:12px;border:2px solid var(--ink);background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='12'%3E%3Cpath d='M2 2l8 8 8-8' fill='none' stroke='%23d7261e' stroke-width='3'/%3E%3C/svg%3E") no-repeat right 16px center;color:var(--ink);font:700 30px/1 "Barlow Condensed",sans-serif;padding:0 48px 0 16px;appearance:none;-webkit-appearance:none}
-#route:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
-#cpwrap{display:grid;place-items:center;padding:8px 16px 22px}
-#cpwrap[hidden],#hint[hidden]{display:none}
-#hint{padding:26px 16px;text-align:center;color:var(--mute);border:2px dashed var(--line);border-radius:14px;margin:0 16px 8px}
-#cp{width:min(62vw,230px);aspect-ratio:1;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,#ff5048,var(--red) 60%,#a3150f);color:#fff;box-shadow:0 10px 0 #8c120d,0 16px 26px rgb(0 0 0/.25);display:grid;place-content:center;gap:2px;text-align:center;transition:transform .08s,box-shadow .08s;user-select:none;-webkit-tap-highlight-color:transparent}
-#cp:active,#cp.hit{transform:translateY(8px);box-shadow:0 2px 0 #8c120d,0 6px 12px rgb(0 0 0/.25)}
-#cp b{font:700 44px/1 "Barlow Condensed",sans-serif}
-#cp span{font-size:15px;font-weight:600;opacity:.92}
-#last{margin-top:14px;min-height:24px;color:var(--mute);font-size:15px;text-align:center}
-#log{border-top:6px solid var(--ink);flex:1}
-.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:12px}
-.bar h2{margin:0;color:var(--ink);font:700 26px/1.1 "Barlow Condensed",sans-serif}
-#day{font:16px Inter,sans-serif;height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
-#chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:6px}
-#chips button{flex:none;height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:15px}
-#chips button[aria-pressed=true]{background:var(--red);color:#fff;border-color:var(--red)}
+body{margin:0;background:radial-gradient(120% 60% at 50% -10%,#1a2340 0%,var(--bg) 60%) fixed,var(--bg);color:var(--ink);font:16px/1.5 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc2);outline-offset:3px}
+main{max-width:520px;margin:0 auto;min-height:100%;padding:max(20px,env(safe-area-inset-top,0px)) max(18px,env(safe-area-inset-right,0px)) max(24px,env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:22px}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+h1{margin:0;font-size:26px;line-height:1.1;font-weight:800;letter-spacing:-.02em}
+#today{margin:6px 0 0;color:var(--mute);font-size:14px;text-transform:capitalize}
+#clock{font-weight:700;font-size:30px;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;padding:10px 14px;border-radius:14px;background:var(--s1);border:1px solid var(--line);white-space:nowrap}
+#clock small{font-size:16px;color:var(--mute);font-weight:500}
+label.k{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bottom:8px}
+.sel{position:relative}
+.sel::after{content:"";position:absolute;right:20px;top:50%;width:10px;height:10px;border-right:2px solid var(--acc2);border-bottom:2px solid var(--acc2);transform:translateY(-70%) rotate(45deg);pointer-events:none}
+#route{width:100%;height:60px;border-radius:16px;border:1px solid var(--line);background:var(--s1);font-size:20px;font-weight:700;padding:0 52px 0 18px;appearance:none;-webkit-appearance:none}
+#route option{background:var(--s1);color:var(--ink)}
+#hint{margin:0;padding:34px 16px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:20px;font-size:15px}
+#hint[hidden],#cpwrap[hidden],#empty[hidden]{display:none}
+#cpwrap{display:grid;place-items:center;gap:14px;padding:6px 0 4px}
+.ring{position:relative;display:grid;place-items:center;width:min(64vw,236px);aspect-ratio:1}
+.ring::before{content:"";position:absolute;inset:-14px;border-radius:50%;border:1px solid rgb(79 124 255/.35);animation:pulse 2.4s ease-out infinite}
+#cp{position:relative;width:100%;height:100%;border-radius:50%;border:0;background:radial-gradient(circle at 30% 25%,#8fb0ff 0%,var(--acc) 45%,#2a4fd6 100%);color:#fff;display:grid;place-content:center;gap:4px;text-align:center;box-shadow:0 0 0 8px rgb(79 124 255/.12),0 24px 60px -12px rgb(79 124 255/.65),inset 0 -8px 20px rgb(0 0 0/.25);transition:transform .1s,box-shadow .1s;user-select:none;-webkit-tap-highlight-color:transparent}
+#cp:active,#cp.hit{transform:scale(.95);box-shadow:0 0 0 14px rgb(79 124 255/.22),0 10px 30px -10px rgb(79 124 255/.8),inset 0 -4px 12px rgb(0 0 0/.3)}
+#cp b{font-size:52px;font-weight:800;line-height:1;letter-spacing:-.03em}
+#cp span{font-size:14px;font-weight:600;letter-spacing:.02em;opacity:.9}
+@keyframes pulse{0%{transform:scale(.92);opacity:.9}100%{transform:scale(1.12);opacity:0}}
+#last{min-height:22px;color:var(--mute);font-size:14px}
+#last b{color:var(--ink);font-weight:600}
+#log{background:var(--s1);border:1px solid var(--line);border-radius:22px;padding:18px 16px 14px;flex:1}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.bar h2{margin:0;font-size:18px;font-weight:700;letter-spacing:-.01em}
+#day{height:40px;padding:0 10px;border-radius:12px;border:1px solid var(--line);background:var(--s2);font-size:15px}
+#chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;margin-bottom:8px;scrollbar-width:none}
+#chips button{flex:none;height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--s2);font-weight:600;font-size:14px;color:var(--mute)}
+#chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 #list{list-style:none;margin:0;padding:0}
-#list li{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
-.tag{font:700 22px/1 "Barlow Condensed",sans-serif;background:var(--ink);color:var(--bg);border-radius:8px;padding:8px 10px;min-width:52px;text-align:center}
-.t{font:700 30px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
-.t small{font:500 14px Inter,sans-serif;color:var(--mute);margin-left:6px}
-.gap{display:block;font-size:14px;color:var(--mute);margin-top:3px}
-.gap.pend{color:var(--redd)}
-#empty{padding:28px 0;text-align:center;color:var(--mute)}
-#empty[hidden]{display:none}
-.foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:14px;padding-bottom:env(safe-area-inset-bottom,0px)}
-#copy{height:44px;padding:0 16px;border-radius:10px;border:2px solid var(--ink);background:none;font-weight:600}
-#note{font-size:14px;color:var(--mute)}
-#toast{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom,0px));transform:translate(-50%,160%);background:var(--ink);color:var(--bg);border-radius:12px;padding:14px 16px;width:min(92vw,440px);transition:transform .2s;z-index:5;font-weight:500;text-align:center}
+#list li{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;padding:12px 0 12px 22px}
+#list li::before{content:"";position:absolute;left:5px;top:0;bottom:0;width:2px;background:var(--line)}
+#list li:first-child::before{top:50%}
+#list li:last-child::before{bottom:50%}
+#list li:only-child::before{display:none}
+#list li::after{content:"";position:absolute;left:0;top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;background:var(--bg);border:2px solid var(--acc)}
+#list li:first-child::after{background:var(--acc);box-shadow:0 0 0 4px rgb(79 124 255/.2)}
+.t{font-size:26px;font-weight:700;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.t small{font-size:14px;font-weight:500;color:var(--mute);margin-left:2px}
+.gap{display:block;font-size:13px;color:var(--mute);margin-top:5px}
+.gap.pend{color:var(--warn)}
+.tag{font-size:14px;font-weight:700;padding:6px 10px;border-radius:10px;background:rgb(79 124 255/.14);color:var(--acc2);border:1px solid rgb(79 124 255/.3)}
+#empty{margin:0;padding:26px 0;text-align:center;color:var(--mute);font-size:15px}
+.foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+#note{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:8px}
+#note::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mute);flex:none}
+#note.ok::before{background:#3ddc97}#note.warn::before{background:var(--warn)}
+#copy{height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--s2);font-weight:600;font-size:14px}
+#toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom,0px));transform:translate(-50%,180%);background:var(--ink);color:var(--bg);border-radius:14px;padding:13px 18px;width:min(92vw,420px);transition:transform .25s cubic-bezier(.2,.9,.3,1.2);z-index:5;font-weight:600;text-align:center;box-shadow:0 16px 40px rgb(0 0 0/.5)}
 #toast.on{transform:translate(-50%,0)}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <main>
   <header>
     <div>
-      <h1>Check point tuyến xe</h1>
+      <h1>Checkpoint lộ trình</h1>
       <p id="today">Hôm nay</p>
     </div>
     <div id="clock">--h--</div>
   </header>
 
-  <section>
-    <h2><label for="route">1. Chọn tuyến xe</label></h2>
-    <select id="route">
-      <option value="">— Chọn tuyến —</option>
-      <option value="A1">A1</option>
-      <option value="A2">A2</option>
-      <option value="A3">A3</option>
-      <option value="A4">A4</option>
-    </select>
-  </section>
+  <div>
+    <label class="k" for="route">Tuyến xe</label>
+    <div class="sel">
+      <select id="route">
+        <option value="">Chọn tuyến…</option>
+        <option value="A1">Tuyến A1</option>
+        <option value="A2">Tuyến A2</option>
+        <option value="A3">Tuyến A3</option>
+        <option value="A4">Tuyến A4</option>
+      </select>
+    </div>
+  </div>
 
-  <p id="hint">Chọn tuyến ở trên để hiện nút Check point</p>
+  <p id="hint">Chọn tuyến để bắt đầu ghi checkpoint</p>
   <div id="cpwrap" hidden>
-    <button id="cp" type="button"><b id="cpRoute">A1</b><span>CHECK POINT</span></button>
+    <div class="ring"><button id="cp" type="button"><b id="cpRoute">A1</b><span>Checkpoint</span></button></div>
     <div id="last"></div>
   </div>
 
@@ -90,10 +107,10 @@ h2{font:600 15px/1.3 Inter,sans-serif;margin:0 0 10px;color:var(--mute)}
     </div>
     <div id="chips" role="group" aria-label="Lọc theo tuyến"></div>
     <ul id="list"></ul>
-    <p id="empty">Chưa có lần bấm nào trong ngày này.</p>
+    <p id="empty">Chưa có checkpoint nào trong ngày này.</p>
     <div class="foot">
       <span id="note">Đang khởi động…</span>
-      <button id="copy" type="button">Sao chép danh sách</button>
+      <button id="copy" type="button">Sao chép</button>
     </div>
   </section>
 </main>
@@ -146,24 +163,25 @@ function renderList(){
   $('list').innerHTML=shown.map(e=>{
     const d=new Date(e.at),g=gap[e.id];
     const pend=sb&&!remote.has(e.id);
-    return `<li><span class="tag">${esc(e.route)}</span>
-      <div><span class="t">${hm(d)}<small>${pad(d.getSeconds())} giây</small></span>
-      <span class="gap${pend?' pend':''}">${pend?'Chờ gửi · ':''}${g==null?'Lần đầu trong ngày':`+${g} phút so với lần trước`}</span></div></li>`;
+    return `<li><div><span class="t">${hm(d)}<small>:${pad(d.getSeconds())}</small></span>
+      <span class="gap${pend?' pend':''}">${pend?'Chờ gửi · ':''}${g==null?'Lần đầu trong ngày':`+${g} phút so với lần trước`}</span></div>
+      <span></span><span class="tag">${esc(e.route)}</span></li>`;
   }).join('');
   $('empty').hidden=shown.length>0;
   const l=st.day===dayOf(new Date())&&all.find(e=>e.route===st.route);
-  $('last').textContent=l?`Lần gần nhất ${l.route}: ${hm(new Date(l.at))}`:'';
+  $('last').innerHTML=l?`Lần gần nhất ${esc(l.route)}: <b>${hm(new Date(l.at))}</b>`:'';
   status();
 }
 function status(){
-  const p=pending().length;
-  $('note').textContent=!sb?'Chưa cấu hình Supabase: chỉ lưu trên máy này.'
-    :p?`${p} lần bấm chờ gửi lên Supabase (sẽ tự gửi khi có mạng).`
-    :loaded?'Đã lưu trên Supabase.':'Đang tải dữ liệu…';
+  const p=pending().length,n=$('note');
+  n.textContent=!sb?'Chỉ lưu trên máy này'
+    :p?`${p} checkpoint chờ gửi`
+    :loaded?'Đã đồng bộ Supabase':'Đang tải…';
+  n.className=!sb||p?'warn':loaded?'ok':'';
 }
 function toast(msg){
   $('toast').textContent=msg;$('toast').classList.add('on');
-  clearTimeout(toastT);toastT=setTimeout(()=>$('toast').classList.remove('on'),5000);
+  clearTimeout(toastT);toastT=setTimeout(()=>$('toast').classList.remove('on'),4000);
 }
 
 /* ---- Supabase ---- */
@@ -191,10 +209,8 @@ async function flush(){
   renderList();
 }
 function live(){
-  sb.channel('cp-live').on('postgres_changes',{event:'*',schema:'public',table:TABLE},p=>{
-    if(p.eventType==='INSERT'&&p.new.day===st.day)remote.set(p.new.id,toRow(p.new));
-    if(p.eventType==='DELETE'&&p.old&&p.old.id)remote.delete(p.old.id);
-    renderList();
+  sb.channel('cp-live').on('postgres_changes',{event:'INSERT',schema:'public',table:TABLE},p=>{
+    if(p.new&&p.new.day===st.day){remote.set(p.new.id,toRow(p.new));renderList()}
   }).subscribe();
 }
 
@@ -206,10 +222,10 @@ function checkpoint(){
   const e={id:uuid(),route:st.route,at:now.getTime(),day:dayOf(now),synced:false};
   local.push(e);saveLocal();
   try{navigator.vibrate&&navigator.vibrate(40)}catch{}
-  $('cp').classList.add('hit');setTimeout(()=>$('cp').classList.remove('hit'),120);
+  $('cp').classList.add('hit');setTimeout(()=>$('cp').classList.remove('hit'),140);
   if(st.day!==e.day){st.day=e.day;$('day').value=e.day;$('day').max=e.day;remote=new Map();loaded=false;fetchDay()}
   renderList();
-  toast(`Đã ghi ${e.route} – ${hm(now)}:${pad(now.getSeconds())}`);
+  toast(`Đã ghi ${e.route} · ${hm(now)}:${pad(now.getSeconds())}`);
   flush();
 }
 
