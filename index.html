@@ -360,6 +360,7 @@ function checkpoint(){
   const e={id:uuid(),route:st.route,at:now.getTime(),day:dayOf(now),synced:false};
   if(navigator.geolocation)e.geo='wait';
   local.push(e);saveLocal();
+  st.filter=e.route;  // bấm xong tự nhảy về danh sách của đúng tuyến này
   if(e.geo)getFix().then(f=>{
     delete e.geo;if(f){e.lat=f.lat;e.lng=f.lng;e.acc=f.acc}
     saveLocal();renderList();flush();
@@ -373,7 +374,8 @@ function checkpoint(){
   flush();
 }
 
-$('route').addEventListener('change',()=>{const r=$('route').value;st.route=ROUTES.includes(r)?r:null;try{localStorage.setItem(LSR,st.route||'')}catch{}renderRoutes();renderList();if(st.route)askGeo()});
+// chọn tuyến nào thì danh sách "Giờ chạy đã ghi" chỉ hiện tuyến đó (vẫn bấm chip "Tất cả" để xem hết)
+$('route').addEventListener('change',()=>{const r=$('route').value;st.route=ROUTES.includes(r)?r:null;st.filter=st.route||'all';try{localStorage.setItem(LSR,st.route||'')}catch{}renderRoutes();renderList();if(st.route)askGeo()});
 $('edit').addEventListener('click',openPin);
 // lần chạm đầu tiên trên trang cũng xin quyền vị trí (một số máy chỉ hỏi khi có thao tác chạm)
 addEventListener('pointerdown',()=>askGeo(),{once:true,capture:true});
@@ -429,6 +431,7 @@ if(cfg.url&&cfg.anonKey&&window.supabase){
   try{sb=window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{persistSession:false}})}catch{sb=null}
 }
 $('edit').hidden=!sb;
+if(st.route)st.filter=st.route;  // mở lại trang: lọc sẵn theo tuyến đã chọn lần trước
 renderRoutes();renderList();
 if(sb){fetchDay().then(flush);live();setInterval(()=>{flush();fetchDay()},30000)}
 }
