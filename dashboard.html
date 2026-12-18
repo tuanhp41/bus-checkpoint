@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b0d12">
+<meta name="color-scheme" content="dark">
+<title>Bảng điểm dừng</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0d12;--s1:#12151c;--s2:#191d26;--line:#252a36;--ink:#f3f5f9;--mute:#8a93a6;--acc:#4f7cff;--acc2:#7aa0ff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 50% at 50% -10%,#1a2340 0%,var(--bg) 60%) fixed,var(--bg);color:var(--ink);font:16px/1.5 "Be Vietnam Pro",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc2);outline-offset:3px}
+main{max-width:1600px;margin:0 auto;padding:24px max(16px,3vw) 32px;display:grid;gap:18px}
+header{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-end;justify-content:space-between}
+h1{margin:0;font-size:clamp(26px,3.4vw,40px);line-height:1.05;font-weight:800;letter-spacing:-.02em}
+#sub{margin:6px 0 0;color:var(--mute);font-size:15px;text-transform:capitalize}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#day{height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--s1);font-size:16px}
+#clock{font-weight:700;font-size:28px;line-height:1;font-variant-numeric:tabular-nums;padding:8px 14px;border-radius:12px;background:var(--s1);border:1px solid var(--line)}
+#clock small{font-size:15px;color:var(--mute);font-weight:500}
+#xls{height:44px;padding:0 16px;border-radius:12px;border:0;background:var(--acc);color:#fff;font-weight:700;font-size:15px;cursor:pointer}
+#xls:disabled{opacity:.6}
+label.tg{display:flex;align-items:center;gap:8px;height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--s1);font-size:14px;font-weight:600;cursor:pointer}
+label.tg input{width:18px;height:18px;accent-color:var(--acc);margin:0}
+.kpi{display:flex;flex-wrap:wrap;gap:10px}
+.kpi div{background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:10px 16px;min-width:150px}
+.kpi b{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi span{font-size:13px;color:var(--mute)}
+.wrap{background:var(--s1);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.scroll{overflow:auto;max-height:calc(100vh - 230px)}
+table{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:10px 14px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:center}
+thead th{position:sticky;top:0;z-index:2;background:var(--s2);font-size:13px;font-weight:600;color:var(--mute)}
+th:nth-child(1),td:nth-child(1){position:sticky;left:0;z-index:1;width:56px;min-width:56px;background:var(--s1);color:var(--mute)}
+th:nth-child(2),td:nth-child(2){position:sticky;left:56px;z-index:1;min-width:110px;background:var(--s1);text-align:left;border-right:1px solid var(--line)}
+thead th:nth-child(1),thead th:nth-child(2){z-index:3;background:var(--s2)}
+td:nth-child(2){font-weight:700;font-size:17px}
+td:nth-child(2) small{display:block;font-size:12px;font-weight:500;color:var(--mute)}
+td.c{min-width:92px;font-weight:600;font-size:17px}
+td.c small{font-size:12px;color:var(--mute);font-weight:500}
+td.c.now{background:rgb(79 124 255/.16);color:#fff;box-shadow:inset 0 -3px 0 var(--acc)}
+td.c.new{animation:flash 2.5s ease-out}
+@keyframes flash{0%{background:rgb(79 124 255/.55)}100%{background:rgb(79 124 255/.16)}}
+tr.idle td{color:var(--mute)}
+tbody tr:hover td{background:var(--s2)}
+#empty{margin:0;padding:40px 16px;text-align:center;color:var(--mute)}
+#empty[hidden]{display:none}
+footer{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;color:var(--mute);font-size:13px}
+#live::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#3ddc97;margin-right:8px;vertical-align:middle}
+#live.off::before{background:#ff8a5c}
+@media(prefers-reduced-motion:reduce){td.c.new{animation:none}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Bảng điểm dừng</h1>
+      <p id="sub">Hôm nay</p>
+    </div>
+    <div class="ctl">
+      <label class="tg"><input id="onlyRun" type="checkbox"> Chỉ tuyến đã chạy</label>
+      <input id="day" type="date" aria-label="Ngày xem">
+      <button id="xls" type="button">Xuất Excel</button>
+      <div id="clock">--h--</div>
+    </div>
+  </header>
+
+  <div class="kpi">
+    <div><b id="kRoutes">0</b><span>tuyến đã chạy</span></div>
+    <div><b id="kStops">0</b><span>điểm dừng đã ghi</span></div>
+    <div><b id="kMax">0</b><span>điểm dừng xa nhất</span></div>
+  </div>
+
+  <div class="wrap">
+    <div class="scroll"><table id="t"><thead></thead><tbody></tbody></table></div>
+    <p id="empty" hidden>Chưa có điểm dừng nào trong ngày này.</p>
+  </div>
+
+  <footer>
+    <span id="live">Đang kết nối…</span>
+    <span>Ô trống: tuyến chưa tới điểm dừng đó. Ô viền xanh: điểm dừng mới nhất của tuyến.</span>
+  </footer>
+</main>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.min.js"></script>
+<script>
+{
+const ROUTES=Array.from({length:23},(_,i)=>'T'+(i+1));
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const dayOf=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const hm=d=>`${d.getHours()}h${pad(d.getMinutes())}`;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let sb=null,rows=new Map(),day=dayOf(new Date()),fresh=new Set(),loaded=false;
+try{$('onlyRun').checked=localStorage.getItem('db.onlyRun')==='1'}catch{}
+
+function group(){
+  const byRoute={};
+  [...rows.values()].filter(r=>r.day===day&&ROUTES.includes(r.route)).sort((a,b)=>a.at-b.at)
+    .forEach(r=>(byRoute[r.route]=byRoute[r.route]||[]).push(r));
+  return byRoute;
+}
+function render(){
+  const byRoute=group();
+  const max=Math.max(0,...Object.values(byRoute).map(a=>a.length));
+  const list=$('onlyRun').checked?ROUTES.filter(r=>byRoute[r]):ROUTES;
+  const total=Object.values(byRoute).reduce((s,a)=>s+a.length,0);
+  $('kRoutes').textContent=Object.keys(byRoute).length;$('kStops').textContent=total;$('kMax').textContent=max;
+  const cols=Math.max(max,1);
+  $('t').tHead.innerHTML=`<tr><th>STT</th><th>Tuyến xe</th>${Array.from({length:cols},(_,i)=>`<th>Điểm dừng ${i+1}</th>`).join('')}</tr>`;
+  $('t').tBodies[0].innerHTML=list.map((r,i)=>{
+    const a=byRoute[r]||[];
+    const cells=Array.from({length:cols},(_,k)=>{
+      const e=a[k];if(!e)return '<td class="c"></td>';
+      const d=new Date(e.at);
+      const cls=['c',k===a.length-1&&day===dayOf(new Date())?'now':'',fresh.has(e.id)?'new':''].join(' ').trim();
+      return `<td class="${cls}" title="${esc(r)} · Điểm dừng ${k+1} · ${hm(d)}:${pad(d.getSeconds())}">${hm(d)}<small>:${pad(d.getSeconds())}</small></td>`;
+    }).join('');
+    return `<tr class="${a.length?'':'idle'}"><td>${ROUTES.indexOf(r)+1}</td><td>${esc(r)}<small>Tuyến xe số ${ROUTES.indexOf(r)+1}</small></td>${cells}</tr>`;
+  }).join('');
+  $('empty').hidden=!(loaded&&list.length===0);
+  fresh.clear();
+}
+
+async function load(){
+  if(!sb)return;
+  const d=day;
+  const {data,error}=await sb.from('checkpoints').select('id,route,at,day').eq('day',d).order('at').limit(5000);
+  if(error){setLive(false,'Không tải được dữ liệu, đang thử lại…');return}
+  if(d!==day)return;
+  rows=new Map(data.map(r=>[r.id,{id:r.id,route:r.route,at:Date.parse(r.at),day:r.day}]));
+  loaded=true;setLive(true);render();
+}
+function setLive(ok,msg){
+  $('live').className=ok?'':'off';
+  $('live').textContent=msg||`Trực tiếp · cập nhật ${hm(new Date())}:${pad(new Date().getSeconds())}`;
+}
+function live(){
+  sb.channel('dash-live')
+    .on('postgres_changes',{event:'INSERT',schema:'public',table:'checkpoints'},p=>{
+      const r=p.new;if(!r||r.day!==day)return;
+      rows.set(r.id,{id:r.id,route:r.route,at:Date.parse(r.at),day:r.day});fresh.add(r.id);setLive(true);render();
+    })
+    .on('postgres_changes',{event:'DELETE',schema:'public',table:'checkpoints'},p=>{
+      const id=p.old&&p.old.id;if(id&&rows.delete(id)){setLive(true);render()}
+    })
+    .subscribe(s=>{if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')setLive(false,'Mất kết nối trực tiếp, tự tải lại mỗi 30 giây')});
+}
+
+/* ---- Xuất Excel (.xlsx) bằng SheetJS, tải thư viện khi bấm ---- */
+function loadXlsx(){
+  return window.XLSX?Promise.resolve():new Promise((ok,no)=>{
+    const s=document.createElement('script');
+    s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    s.onload=ok;s.onerror=no;document.head.appendChild(s);
+  });
+}
+// giờ Excel = phần của ngày (định dạng hh:mm:ss)
+const xtime=ms=>{const d=new Date(ms);return {t:'n',v:(d.getHours()*3600+d.getMinutes()*60+d.getSeconds())/86400,z:'hh:mm:ss'}};
+$('xls').addEventListener('click',async()=>{
+  const b=$('xls');b.disabled=true;b.textContent='Đang tạo…';
+  try{
+    await loadXlsx();
+    const byRoute=group(),max=Math.max(0,...Object.values(byRoute).map(a=>a.length));
+    const list=$('onlyRun').checked?ROUTES.filter(r=>byRoute[r]):ROUTES;
+    const head=['STT','Tuyến xe',...Array.from({length:max},(_,i)=>`Điểm dừng ${i+1}`)];
+    const board=[head,...list.map(r=>{const a=byRoute[r]||[];return [ROUTES.indexOf(r)+1,r,...Array.from({length:max},(_,k)=>a[k]?xtime(a[k].at):'')]})];
+    const ws1=XLSX.utils.aoa_to_sheet(board);
+    ws1['!cols']=[{wch:5},{wch:10},...Array.from({length:max},()=>({wch:12}))];
+    const det=[['Ngày','Tuyến xe','Điểm dừng','Giờ']];
+    ROUTES.forEach(r=>(byRoute[r]||[]).forEach((e,k)=>det.push([day,r,k+1,xtime(e.at)])));
+    const ws2=XLSX.utils.aoa_to_sheet(det);ws2['!cols']=[{wch:12},{wch:10},{wch:10},{wch:10}];
+    const wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,ws1,'Bảng điểm dừng');
+    XLSX.utils.book_append_sheet(wb,ws2,'Chi tiết');
+    XLSX.writeFile(wb,`diem-dung-${day}.xlsx`);
+  }catch{alert('Không tạo được tệp Excel, thử lại sau.')}
+  b.disabled=false;b.textContent='Xuất Excel';
+});
+
+$('day').addEventListener('change',()=>{if(!$('day').value)return;day=$('day').value;rows=new Map();loaded=false;render();load()});
+$('onlyRun').addEventListener('change',()=>{try{localStorage.setItem('db.onlyRun',$('onlyRun').checked?'1':'0')}catch{}render()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
+
+function tick(){
+  const d=new Date();
+  $('clock').innerHTML=`${hm(d)}<small>:${pad(d.getSeconds())}</small>`;
+  $('sub').textContent=new Date(day+'T00:00:00').toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'numeric',year:'numeric'});
+}
+setInterval(tick,1000);tick();
+
+$('day').value=day;$('day').max=day;
+const cfg=window.CP_CONFIG||{};
+if(cfg.url&&cfg.anonKey&&window.supabase){try{sb=window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{persistSession:false}})}catch{sb=null}}
+render();
+if(sb){load();live();setInterval(load,30000)}else setLive(false,'Chưa cấu hình Supabase');
+}
+</script>
+</body>
+</html>
