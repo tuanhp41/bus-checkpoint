@@ -47,8 +47,26 @@ label.k{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bo
 #chips button{flex:none;height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--s2);font-weight:600;font-size:14px;color:var(--mute)}
 #chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 #list{list-style:none;margin:0;padding:0}
-#list li{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 12px;padding:12px 0 12px 24px}
-#list li .tag{justify-self:start}
+#list li{position:relative;display:flex;align-items:center;gap:12px;padding:12px 0 12px 24px}
+#list li .info{display:grid;gap:6px;justify-items:start;flex:1}
+#list li.on .info{opacity:.55}
+.pick{width:24px;height:24px;flex:none;accent-color:#ff5d5d;margin:0}
+.acts{display:flex;gap:8px;align-items:center}
+.btn{height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--s2);font-weight:600;font-size:14px}
+.btn.red{background:#e5484d;border-color:#e5484d;color:#fff}
+.btn:disabled{opacity:.45}
+#editbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 12px;margin-bottom:10px;border-radius:14px;background:rgb(229 72 77/.1);border:1px solid rgb(229 72 77/.35)}
+#editbar label{display:flex;align-items:center;gap:10px;font-weight:600;font-size:14px;min-height:44px}
+#editbar[hidden],#confirm[hidden],#pinbox[hidden]{display:none}
+#confirm{margin-bottom:10px;padding:12px;border-radius:14px;background:var(--s2);border:1px solid var(--line);display:grid;gap:10px}
+#confirm p{margin:0;font-size:15px}
+#confirm div{display:flex;gap:8px;justify-content:flex-end}
+#pinbox{position:fixed;inset:0;z-index:10;background:rgb(5 7 12/.7);display:grid;place-items:center;padding:20px}
+#pinbox form{width:min(100%,360px);background:var(--s1);border:1px solid var(--line);border-radius:20px;padding:20px;display:grid;gap:12px}
+#pinbox h3{margin:0;font-size:18px}
+#pin{height:52px;border-radius:12px;border:1px solid var(--line);background:var(--s2);font-size:22px;letter-spacing:.2em;padding:0 14px;text-align:center}
+#pinerr{margin:0;min-height:20px;color:#ff7b7f;font-size:14px}
+#pinbox form div{display:flex;gap:8px;justify-content:flex-end}
 #list li::before{content:"";position:absolute;left:5px;top:0;bottom:0;width:2px;background:var(--line)}
 #list li:first-child::before{top:50%}
 #list li:last-child::before{bottom:50%}
@@ -59,6 +77,7 @@ label.k{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bo
 .t small{font-size:14px;font-weight:500;color:var(--mute);margin-left:2px}
 .gap{display:block;font-size:13px;color:var(--mute);margin-top:5px}
 .gap.pend{color:var(--warn)}
+.gap a{color:var(--acc2);text-decoration:none;font-weight:600}
 .tag{font-size:14px;font-weight:700;padding:6px 10px;border-radius:10px;background:rgb(79 124 255/.14);color:var(--acc2);border:1px solid rgb(79 124 255/.3)}
 #empty{margin:0;padding:26px 0;text-align:center;color:var(--mute);font-size:15px}
 .foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
@@ -100,7 +119,21 @@ label.k{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bo
   <section id="log">
     <div class="bar">
       <h2>Giờ chạy đã ghi</h2>
-      <input id="day" type="date" aria-label="Ngày xem">
+      <div class="acts">
+        <input id="day" type="date" aria-label="Ngày xem">
+        <button id="edit" class="btn" type="button" hidden>Sửa</button>
+      </div>
+    </div>
+    <div id="editbar" hidden>
+      <label><input id="all" class="pick" type="checkbox"> Chọn tất cả</label>
+      <div class="acts">
+        <button id="del" class="btn red" type="button" disabled>Xoá</button>
+        <button id="done" class="btn" type="button">Xong</button>
+      </div>
+    </div>
+    <div id="confirm" hidden>
+      <p id="cmsg"></p>
+      <div><button id="cno" class="btn" type="button">Huỷ</button><button id="cyes" class="btn red" type="button">Xoá luôn</button></div>
     </div>
     <div id="chips" role="group" aria-label="Lọc theo tuyến"></div>
     <ul id="list"></ul>
@@ -112,6 +145,14 @@ label.k{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bo
   </section>
 </main>
 <div id="toast" role="status"></div>
+<div id="pinbox" hidden>
+  <form id="pinform" autocomplete="off">
+    <h3>Nhập mật khẩu để sửa</h3>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off" aria-label="Mật khẩu sửa">
+    <p id="pinerr"></p>
+    <div><button id="pincancel" class="btn" type="button">Huỷ</button><button id="pinok" class="btn red" type="submit">Mở khoá</button></div>
+  </form>
+</div>
 
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.min.js"></script>
@@ -129,11 +170,13 @@ const uuid=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-10
 
 const st={route:null,filter:'all',day:dayOf(new Date())};
 let sb=null,remote=new Map(),loaded=false,toastT=null,busy=false,flushing=false;
+let editing=false,pin=null,sel=new Set(),shownIds=[];
 
 /* ---- bộ nhớ trên máy: hàng chờ gửi + chế độ không có Supabase ---- */
 const loadLocal=()=>{try{return JSON.parse(localStorage.getItem(LS)||'[]')}catch{return []}};
 const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(local))}catch{}};
 let local=loadLocal();
+local.forEach(e=>{if(e.geo==='wait')delete e.geo});  // trang bị tải lại khi đang lấy GPS: gửi không kèm vị trí
 try{const r=localStorage.getItem(LSR);if(ROUTES.includes(r))st.route=r}catch{}
 
 const pending=()=>local.filter(e=>!e.synced);
@@ -156,14 +199,22 @@ function renderList(){
   $('chips').innerHTML=['all',...ROUTES].map(r=>`<button type="button" data-f="${r}" aria-pressed="${st.filter===r}">${r==='all'?'Tất cả':r} · ${cnt(r)}</button>`).join('');
   const {stop,gap,count}=numbering(all);
   const shown=all.filter(e=>st.filter==='all'||e.route===st.filter);
+  shownIds=shown.map(e=>e.id);
+  [...sel].forEach(id=>{if(!shownIds.includes(id))sel.delete(id)});
   $('list').innerHTML=shown.map(e=>{
     const d=new Date(e.at),g=gap[e.id];
     const pend=sb&&!remote.has(e.id);
-    return `<li><span class="tag">${esc(e.route)} · Điểm dừng ${stop[e.id]}</span><span></span>
-      <span class="t">${hm(d)}<small>:${pad(d.getSeconds())}</small></span><span></span>
-      <span class="gap${pend?' pend':''}">${pend?'Chờ gửi · ':''}${g==null?'Điểm dừng đầu tiên trong ngày':`+${g} phút so với điểm dừng ${stop[e.id]-1}`}</span></li>`;
+    const lat=Number(e.lat),lng=Number(e.lng);
+    const loc=e.lat!=null&&isFinite(lat)&&isFinite(lng)?` · <a href="https://www.google.com/maps?q=${lat},${lng}" target="_blank" rel="noopener">Vị trí${e.acc!=null?` ±${Math.round(Number(e.acc))} m`:''}</a>`:'';
+    const cb=editing?`<input type="checkbox" class="pick" data-id="${esc(e.id)}"${sel.has(e.id)?' checked':''} aria-label="Chọn ${esc(e.route)} điểm dừng ${stop[e.id]}">`:'';
+    return `<li class="${editing&&sel.has(e.id)?'on':''}">${cb}<div class="info"><span class="tag">${esc(e.route)} · Điểm dừng ${stop[e.id]}</span>
+      <span class="t">${hm(d)}<small>:${pad(d.getSeconds())}</small></span>
+      <span class="gap${pend?' pend':''}">${pend?(e.geo==='wait'?'Đang lấy vị trí · ':'Chờ gửi · '):''}${g==null?'Điểm dừng đầu tiên trong ngày':`+${g} phút so với điểm dừng ${stop[e.id]-1}`}${loc}</span></div></li>`;
   }).join('');
   $('empty').hidden=shown.length>0;
+  $('all').checked=shown.length>0&&sel.size===shown.length;
+  $('del').disabled=!sel.size;$('del').textContent=sel.size?`Xoá (${sel.size})`:'Xoá';
+  if(!sel.size)$('confirm').hidden=true;
   const today=st.day===dayOf(new Date());
   const l=today&&all.find(e=>e.route===st.route);
   $('last').textContent=l?`Điểm dừng ${stop[l.id]} : ${hm(new Date(l.at))}`:'';
@@ -184,24 +235,26 @@ function toast(msg){
 }
 
 /* ---- Supabase ---- */
-const toRow=r=>({id:r.id,route:r.route,at:Date.parse(r.at),day:r.day});
+const toRow=r=>({id:r.id,route:r.route,at:Date.parse(r.at),day:r.day,lat:r.lat,lng:r.lng,acc:r.acc});
 async function fetchDay(){
   if(!sb)return;
   const day=st.day;
-  const {data,error}=await sb.from(TABLE).select('id,route,at,day').eq('day',day).order('at',{ascending:false}).limit(1000);
+  const {data,error}=await sb.from(TABLE).select('id,route,at,day,lat,lng,acc').eq('day',day).order('at',{ascending:false}).limit(1000);
   if(error||day!==st.day){renderList();return}
   remote=new Map(data.map(r=>[r.id,toRow(r)]));loaded=true;
   local.forEach(e=>{if(remote.has(e.id))e.synced=true});saveLocal();
   renderList();
 }
 async function pushOne(e){
-  const {error}=await sb.from(TABLE).insert({id:e.id,route:e.route,at:new Date(e.at).toISOString(),day:e.day});
-  if(!error||error.code==='23505'){e.synced=true;saveLocal();if(e.day===st.day)remote.set(e.id,{id:e.id,route:e.route,at:e.at,day:e.day});return true}
+  const row={id:e.id,route:e.route,at:new Date(e.at).toISOString(),day:e.day};
+  if(e.lat!=null){row.lat=e.lat;row.lng=e.lng;row.acc=e.acc}
+  const {error}=await sb.from(TABLE).insert(row);
+  if(!error||error.code==='23505'){e.synced=true;saveLocal();if(e.day===st.day)remote.set(e.id,{id:e.id,route:e.route,at:e.at,day:e.day,lat:e.lat,lng:e.lng,acc:e.acc});return true}
   return false;
 }
 async function flush(){
   if(!sb||flushing)return;flushing=true;
-  try{for(const e of pending()){if(!await pushOne(e))break}}catch{}
+  try{for(const e of pending()){if(e.geo==='wait')continue;if(!await pushOne(e))break}}catch{}
   flushing=false;
   // dọn bản đã gửi cũ hơn 3 ngày khỏi máy
   const cut=Date.now()-3*864e5;local=local.filter(e=>!e.synced||e.at>cut);saveLocal();
@@ -210,7 +263,49 @@ async function flush(){
 function live(){
   sb.channel('cp-live').on('postgres_changes',{event:'INSERT',schema:'public',table:TABLE},p=>{
     if(p.new&&p.new.day===st.day){remote.set(p.new.id,toRow(p.new));renderList()}
+  }).on('postgres_changes',{event:'DELETE',schema:'public',table:TABLE},p=>{
+    const id=p.old&&p.old.id;if(!id)return;
+    remote.delete(id);sel.delete(id);local=local.filter(e=>e.id!==id);saveLocal();renderList();
   }).subscribe();
+}
+
+/* ---- GPS: chỉ ghi khi người dùng cho phép vị trí trên trình duyệt ---- */
+let geoAsked=false;
+function askGeo(){  // gọi khi chọn tuyến để trình duyệt hỏi quyền sớm
+  if(geoAsked||!navigator.geolocation)return;geoAsked=true;
+  navigator.geolocation.getCurrentPosition(()=>{},()=>{},{enableHighAccuracy:true,timeout:15000,maximumAge:60000});
+}
+function getFix(){
+  return new Promise(res=>{
+    if(!navigator.geolocation)return res(null);
+    let done=false;const end=v=>{if(!done){done=true;clearTimeout(t);res(v)}};
+    const t=setTimeout(()=>end(null),7000);
+    navigator.geolocation.getCurrentPosition(
+      p=>end({lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6),acc:Math.round(p.coords.accuracy)}),
+      ()=>end(null),{enableHighAccuracy:true,timeout:6500,maximumAge:30000});
+  });
+}
+
+/* ---- chế độ Sửa (mật khẩu kiểm trên Supabase) ---- */
+function openPin(){$('pin').value='';$('pinerr').textContent='';$('pinbox').hidden=false;setTimeout(()=>$('pin').focus(),50)}
+function closePin(){$('pinbox').hidden=true;$('pin').value=''}
+function setEditing(on){
+  editing=on;if(!on){pin=null;sel.clear();$('confirm').hidden=true}
+  $('editbar').hidden=!on;$('edit').hidden=on||!sb;renderList();
+}
+async function doDelete(){
+  const ids=[...sel];if(!ids.length)return;
+  $('cyes').disabled=true;
+  const server=ids.filter(id=>remote.has(id)||local.some(e=>e.id===id&&e.synced));
+  if(server.length){
+    const {error}=await sb.rpc('delete_checkpoints',{p_ids:server,p_pin:pin});
+    $('cyes').disabled=false;
+    if(error){toast(String(error.message).includes('sai_mat_khau')?'Sai mật khẩu, mở lại chế độ Sửa':'Không xoá được, thử lại');if(String(error.message).includes('sai_mat_khau'))setEditing(false);return}
+  }
+  $('cyes').disabled=false;
+  local=local.filter(e=>!sel.has(e.id));saveLocal();ids.forEach(id=>remote.delete(id));
+  sel.clear();$('confirm').hidden=true;renderList();
+  toast(`Đã xoá ${ids.length} điểm dừng, số điểm dừng đã đếm lại`);
 }
 
 /* ---- thao tác ---- */
@@ -219,7 +314,12 @@ function checkpoint(){
   busy=true;setTimeout(()=>busy=false,800);
   const now=new Date();
   const e={id:uuid(),route:st.route,at:now.getTime(),day:dayOf(now),synced:false};
+  if(navigator.geolocation)e.geo='wait';
   local.push(e);saveLocal();
+  if(e.geo)getFix().then(f=>{
+    delete e.geo;if(f){e.lat=f.lat;e.lng=f.lng;e.acc=f.acc}
+    saveLocal();renderList();flush();
+  });
   try{navigator.vibrate&&navigator.vibrate(40)}catch{}
   $('cp').classList.add('hit');setTimeout(()=>$('cp').classList.remove('hit'),140);
   if(st.day!==e.day){st.day=e.day;$('day').value=e.day;$('day').max=e.day;remote=new Map();loaded=false;fetchDay()}
@@ -229,7 +329,32 @@ function checkpoint(){
   flush();
 }
 
-$('route').addEventListener('change',()=>{const r=$('route').value;st.route=ROUTES.includes(r)?r:null;try{localStorage.setItem(LSR,st.route||'')}catch{}renderRoutes();renderList()});
+$('route').addEventListener('change',()=>{const r=$('route').value;st.route=ROUTES.includes(r)?r:null;try{localStorage.setItem(LSR,st.route||'')}catch{}renderRoutes();renderList();if(st.route)askGeo()});
+$('edit').addEventListener('click',openPin);
+$('pincancel').addEventListener('click',closePin);
+$('pinform').addEventListener('submit',async ev=>{
+  ev.preventDefault();
+  const v=$('pin').value.trim();if(!v||!sb)return;
+  $('pinok').disabled=true;$('pinerr').textContent='Đang kiểm…';
+  const {data,error}=await sb.rpc('verify_edit_pin',{p_pin:v});
+  $('pinok').disabled=false;
+  if(error){$('pinerr').textContent='Không kiểm được, thử lại';return}
+  if(data!==true){$('pinerr').textContent='Sai mật khẩu';$('pin').select();return}
+  pin=v;closePin();setEditing(true);
+});
+$('done').addEventListener('click',()=>setEditing(false));
+$('all').addEventListener('change',()=>{sel=new Set($('all').checked?shownIds:[]);renderList()});
+$('list').addEventListener('change',ev=>{
+  const c=ev.target.closest('.pick');if(!c)return;
+  c.checked?sel.add(c.dataset.id):sel.delete(c.dataset.id);renderList();
+});
+$('del').addEventListener('click',()=>{
+  if(!sel.size)return;
+  $('cmsg').textContent=`Xoá ${sel.size} điểm dừng đã chọn? Không khôi phục được. Số điểm dừng còn lại sẽ tự đếm lại.`;
+  $('confirm').hidden=false;
+});
+$('cno').addEventListener('click',()=>{$('confirm').hidden=true});
+$('cyes').addEventListener('click',doDelete);
 $('chips').addEventListener('click',ev=>{const b=ev.target.closest('[data-f]');if(!b)return;st.filter=b.dataset.f;renderList()});
 $('cp').addEventListener('click',checkpoint);
 $('day').addEventListener('change',()=>{if(!$('day').value)return;st.day=$('day').value;remote=new Map();loaded=false;renderList();fetchDay()});
@@ -256,6 +381,7 @@ const cfg=window.CP_CONFIG||{};
 if(cfg.url&&cfg.anonKey&&window.supabase){
   try{sb=window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{persistSession:false}})}catch{sb=null}
 }
+$('edit').hidden=!sb;
 renderRoutes();renderList();
 if(sb){fetchDay().then(flush);live();setInterval(()=>{flush();fetchDay()},30000)}
 }
