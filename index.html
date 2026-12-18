@@ -109,10 +109,6 @@ label.k{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bo
     <div class="sel">
       <select id="route">
         <option value="">Chọn tuyến…</option>
-        <option value="A1">Tuyến A1</option>
-        <option value="A2">Tuyến A2</option>
-        <option value="A3">Tuyến A3</option>
-        <option value="A4">Tuyến A4</option>
       </select>
     </div>
   </div>
@@ -164,7 +160,9 @@ label.k{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bo
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.min.js"></script>
 <script>
 {
-const ROUTES=['A1','A2','A3','A4'];
+// Tuyến xe số 1–23, lưu và hiển thị trong danh sách dạng T1..T23
+const ROUTES=Array.from({length:23},(_,i)=>'T'+(i+1));
+document.getElementById('route').insertAdjacentHTML('beforeend',ROUTES.map((r,i)=>`<option value="${r}">Tuyến xe số ${i+1}</option>`).join(''));
 const LS='cp.entries.v1', LSR='cp.route.v1';
 const TABLE='checkpoints';
 const $=id=>document.getElementById(id);
@@ -202,7 +200,9 @@ function renderRoutes(){
 function renderList(){
   const all=rows();
   const cnt=r=>all.filter(e=>r==='all'||e.route===r).length;
-  $('chips').innerHTML=['all',...ROUTES].map(r=>`<button type="button" data-f="${r}" aria-pressed="${st.filter===r}">${r==='all'?'Tất cả':r} · ${cnt(r)}</button>`).join('');
+  // chỉ hiện chip cho tuyến có dữ liệu trong ngày (và tuyến đang chọn / đang lọc)
+  const chipRoutes=ROUTES.filter(r=>cnt(r)>0||r===st.route||r===st.filter);
+  $('chips').innerHTML=['all',...chipRoutes].map(r=>`<button type="button" data-f="${r}" aria-pressed="${st.filter===r}">${r==='all'?'Tất cả':r} · ${cnt(r)}</button>`).join('');
   const {stop,gap,count}=numbering(all);
   const shown=all.filter(e=>st.filter==='all'||e.route===st.filter);
   shownIds=shown.map(e=>e.id);
