@@ -8,7 +8,7 @@
 <title>Điểm dừng lộ trình</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 :root{color-scheme:dark;--bg:#0b0d12;--s1:#12151c;--s2:#191d26;--line:#252a36;--ink:#f3f5f9;--mute:#8a93a6;--acc:#4f7cff;--acc2:#7aa0ff;--warn:#ff8a5c}
 *{box-sizing:border-box;min-width:0}
@@ -148,8 +148,6 @@ label.k{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bo
   </form>
 </div>
 
-<script src="config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.min.js"></script>
 <script>
 {
 // Tuyến xe số 1–23, lưu và hiển thị trong danh sách dạng T1..T23
@@ -157,6 +155,7 @@ const ROUTES=Array.from({length:23},(_,i)=>'T'+(i+1));
 document.getElementById('route').insertAdjacentHTML('beforeend',ROUTES.map((r,i)=>`<option value="${r}">Tuyến xe số ${i+1}</option>`).join(''));
 const LS='cp.entries.v1', LSR='cp.route.v1';
 const TABLE='checkpoints';
+const LIB='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.min.js';
 const $=id=>document.getElementById(id);
 const pad=n=>String(n).padStart(2,'0');
 const dayOf=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -165,7 +164,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const uuid=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
 
 const st={route:null,filter:'all',day:dayOf(new Date())};
-let sb=null,remote=new Map(),loaded=false,toastT=null,busy=false,flushing=false;
+let sb=null,cfg=null,offline=false,remote=new Map(),loaded=false,toastT=null,busy=false,flushing=false,again=false;
 let editing=false,pin=null,sel=new Set(),shownIds=[],locs=new Map();  // editing = đang ở chế độ admin
 
 /* ---- bộ nhớ trên máy: hàng chờ gửi + chế độ không có Supabase ---- */
@@ -201,7 +200,7 @@ function renderList(){
   [...sel].forEach(id=>{if(!shownIds.includes(id))sel.delete(id)});
   $('list').innerHTML=shown.map(e=>{
     const d=new Date(e.at),g=gap[e.id];
-    const pend=sb&&!remote.has(e.id);
+    const pend=!offline&&!e.synced&&!remote.has(e.id);
     // GPS chỉ hiện cho admin (đọc qua hàm admin_locations); máy vừa bấm cũng chỉ hiện khi đang là admin
     const L=editing?(locs.get(e.id)||(e.lat!=null?e:null)):null;
     const lat=L?Number(L.lat):NaN,lng=L?Number(L.lng):NaN;
@@ -209,7 +208,7 @@ function renderList(){
     const cb=editing?`<input type="checkbox" class="pick" data-id="${esc(e.id)}"${sel.has(e.id)?' checked':''} aria-label="Chọn ${esc(e.route)} điểm dừng ${stop[e.id]}">`:'';
     return `<li class="${editing&&sel.has(e.id)?'on':''}">${cb}<div class="info"><span class="tag">${esc(e.route)} · Điểm dừng ${stop[e.id]}</span>
       <span class="t">${hm(d)}<small>:${pad(d.getSeconds())}</small></span>
-      <span class="gap${pend?' pend':''}">${pend&&e.geo!=='wait'?'Chờ gửi · ':''}${g==null?'Điểm dừng đầu tiên trong ngày':`+${g} phút so với điểm dừng ${stop[e.id]-1}`}${loc}</span></div></li>`;
+      <span class="gap${pend?' pend':''}">${pend?'Chờ gửi · ':''}${g==null?'Điểm dừng đầu tiên trong ngày':`+${g} phút so với điểm dừng ${stop[e.id]-1}`}${loc}</span></div></li>`;
   }).join('');
   $('empty').hidden=shown.length>0;
   $('all').checked=shown.length>0&&sel.size===shown.length;
@@ -245,37 +244,53 @@ async function fetchLocs(){
 }
 async function fetchDay(){
   if(!sb)return;
-  const day=st.day;
+  const day=st.day,t0=Date.now();
   fetchLocs();
   const {data,error}=await sb.from(TABLE).select('id,route,at,day').eq('day',day).order('at',{ascending:false}).limit(1000);
   if(error||day!==st.day){renderList();return}
   remote=new Map(data.map(r=>[r.id,toRow(r)]));loaded=true;
-  local.forEach(e=>{if(remote.has(e.id))e.synced=true});saveLocal();
+  local.forEach(e=>{
+    if(remote.has(e.id))e.synced=true;
+    else if(e.sentAt>=t0&&e.day===day)remote.set(e.id,{id:e.id,route:e.route,at:e.at,day:e.day});  // gửi xong trong lúc đang tải
+  });saveLocal();
   renderList();
+}
+// Trả false = lỗi mạng/máy chủ, dừng lượt này và thử lại sau. Dòng bị máy chủ từ chối (4xx) thì bỏ qua,
+// không được chặn các dòng phía sau.
+const rejected=status=>status>=400&&status<500&&status!==408&&status!==429;
+// Ghi thẳng qua REST, không cần thư viện Supabase (thư viện chỉ dùng để xem trực tiếp và cho admin)
+async function post(table,row){
+  const r=await timedFetch(`${cfg.url}/rest/v1/${table}`,{method:'POST',body:JSON.stringify(row),
+    headers:{apikey:cfg.anonKey,'Content-Type':'application/json',Prefer:'return=minimal'}});
+  if(r.ok)return {error:null,status:r.status};
+  const b=await r.json().catch(()=>({}));
+  return {error:{code:b.code,message:b.message||''},status:r.status};
 }
 async function pushOne(e){
   if(!e.synced){
-    const {error}=await sb.from(TABLE).insert({id:e.id,route:e.route,at:new Date(e.at).toISOString(),day:e.day});
+    const {error,status}=await post(TABLE,{id:e.id,route:e.route,at:new Date(e.at).toISOString(),day:e.day});
     if(error&&String(error.message).includes('chua_du_2_phut')){
       // máy khác đã ghi tuyến này trong vòng 2 phút → bỏ lần bấm này
       local=local.filter(x=>x.id!==e.id);saveLocal();renderList();
       toast(`${e.route}: bỏ lần bấm ${hm(new Date(e.at))} vì chưa cách điểm dừng trước 2 phút`);
       return true;
     }
-    if(error&&error.code!=='23505')return false;
-    e.synced=true;saveLocal();if(e.day===st.day)remote.set(e.id,{id:e.id,route:e.route,at:e.at,day:e.day});
+    if(error&&error.code!=='23505')return rejected(status);
+    e.synced=true;e.sentAt=Date.now();saveLocal();if(e.day===st.day)remote.set(e.id,{id:e.id,route:e.route,at:e.at,day:e.day});
   }
   // GPS vào bảng riêng: web chỉ được thêm, không đọc được (admin đọc qua admin_locations)
   if(e.lat!=null&&!e.locSynced){
-    const {error}=await sb.from('checkpoint_locations').insert({id:e.id,lat:e.lat,lng:e.lng,acc:e.acc});
-    if(error&&error.code!=='23505')return false;
+    const {error,status}=await post('checkpoint_locations',{id:e.id,lat:e.lat,lng:e.lng,acc:e.acc});
+    if(error&&!['23505','23503'].includes(error.code))return rejected(status);  // 23503: điểm dừng đã bị admin xoá
     e.locSynced=true;saveLocal();
   }
   return true;
 }
 async function flush(){
-  if(!sb||flushing)return;flushing=true;
-  try{for(const e of pending()){if(e.geo==='wait')continue;if(!await pushOne(e))break}}catch{}
+  if(!cfg)return;
+  if(flushing){again=true;return}  // đang gửi: gửi thêm một lượt ngay sau đó
+  flushing=true;
+  try{do{again=false;for(const e of pending())if(!await pushOne(e).catch(()=>false))break}while(again)}catch{}
   flushing=false;
   // dọn bản đã gửi cũ hơn 3 ngày khỏi máy
   const cut=Date.now()-3*864e5;local=local.filter(e=>pending().includes(e)||e.at>cut);saveLocal();
@@ -361,6 +376,7 @@ function checkpoint(){
   if(navigator.geolocation)e.geo='wait';
   local.push(e);saveLocal();
   st.filter=e.route;  // bấm xong tự nhảy về danh sách của đúng tuyến này
+  // giờ gửi ngay (flush bên dưới), GPS có sau thì gửi bổ sung → đóng trang sớm vẫn không mất điểm dừng
   if(e.geo)getFix().then(f=>{
     delete e.geo;if(f){e.lat=f.lat;e.lng=f.lng;e.acc=f.acc}
     saveLocal();renderList();flush();
@@ -372,6 +388,8 @@ function checkpoint(){
   const n=numbering(rows()).stop[e.id];
   toast(`Đã ghi ${e.route} · ${n?`Điểm dừng ${n} · `:''}${hm(now)}:${pad(now.getSeconds())}`);
   flush();
+  // chỉ báo khi có vấn đề, để tài xế không đóng trang lúc chưa gửi xong
+  setTimeout(()=>{if(!e.synced&&!offline&&local.includes(e))toast(`${e.route} ${hm(now)}: đã lưu trên máy, CHƯA gửi được. Giữ trang này mở và kiểm tra mạng`)},10000);
 }
 
 // chọn tuyến nào thì danh sách "Giờ chạy đã ghi" chỉ hiện tuyến đó (vẫn bấm chip "Tất cả" để xem hết)
@@ -412,8 +430,8 @@ $('copy').addEventListener('click',async()=>{
   const txt=list.map(e=>{const d=new Date(e.at);return `${e.route} - Điểm dừng ${stop[e.id]} - ${hm(d)}:${pad(d.getSeconds())}`}).join('\n');
   try{await navigator.clipboard.writeText(`Ngày ${st.day}\n${txt}`);toast(`Đã sao chép ${list.length} dòng`)}catch{toast('Trình duyệt không cho sao chép')}
 });
-addEventListener('online',()=>{flush();fetchDay()});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){flush();fetchDay()}});
+addEventListener('online',()=>{connect();flush();fetchDay()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){connect();flush();fetchDay()}});
 
 /* ---- đồng hồ ---- */
 function tick(){
@@ -426,14 +444,53 @@ setInterval(tick,1000);tick();
 
 /* ---- khởi động ---- */
 $('day').value=st.day;$('day').max=st.day;
-const cfg=window.CP_CONFIG||{};
-if(cfg.url&&cfg.anonKey&&window.supabase){
-  try{sb=window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{persistSession:false}})}catch{sb=null}
-}
-$('edit').hidden=!sb;
 if(st.route)st.filter=st.route;  // mở lại trang: lọc sẵn theo tuyến đã chọn lần trước
+$('edit').hidden=true;
 renderRoutes();renderList();
-if(sb){fetchDay().then(flush);live();setInterval(()=>{flush();fetchDay()},30000)}
+
+// Tải config + thư viện Supabase. Mạng yếu làm tải hỏng thì thử lại mỗi 10 giây.
+const loadJs=src=>new Promise((ok,no)=>{
+  const el=document.createElement('script');
+  const end=f=>{clearTimeout(t);el.onload=el.onerror=null;if(f===no)el.remove();f()};
+  const t=setTimeout(()=>end(no),20000);
+  el.onload=()=>end(ok);el.onerror=()=>end(no);el.src=src;document.head.appendChild(el);
+});
+// Mọi yêu cầu tối đa 15 giây, tránh một yêu cầu bị treo giữ cả hàng chờ
+const timedFetch=(url,opt={})=>{
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);
+  if(opt.signal)opt.signal.addEventListener('abort',()=>c.abort());
+  return fetch(url,{...opt,signal:c.signal}).finally(()=>clearTimeout(t));
+};
+// Nhớ config (khoá công khai) của lần mở trước: config.js tải hỏng vẫn kết nối được
+const LSC='cp.cfg.v1',okCfg=c=>c&&c.url&&c.anonKey?c:null;
+async function getCfg(){
+  const fresh=loadJs('config.js').then(()=>{
+    const c=okCfg(window.CP_CONFIG);
+    try{c?localStorage.setItem(LSC,JSON.stringify({url:c.url,anonKey:c.anonKey})):localStorage.removeItem(LSC)}catch{}
+    return c;
+  });
+  let old=null;try{old=okCfg(JSON.parse(localStorage.getItem(LSC)))}catch{}
+  if(old){fresh.catch(()=>{});return old}
+  return fresh;
+}
+let connecting=false;
+async function connect(){
+  if(sb||offline||connecting)return;connecting=true;
+  try{
+    if(!cfg){
+      cfg=await getCfg();
+      if(!cfg){offline=true;renderList();return}  // config để trống khoá: chỉ lưu trên máy
+      flush();  // gửi được ngay, chưa cần thư viện
+    }
+    if(!window.supabase)await loadJs(LIB);
+    sb=window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{persistSession:false},global:{fetch:timedFetch}});
+    $('edit').hidden=editing;
+    fetchDay();live();
+  }catch{}finally{connecting=false}
+}
+connect();
+setInterval(()=>{if(!sb)connect()},10000);
+setInterval(()=>{flush();fetchDay()},30000);
 }
 </script>
 </body>
