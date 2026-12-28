@@ -84,6 +84,8 @@ label.k{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bo
 #empty{margin:0;padding:26px 0;text-align:center;color:var(--mute);font-size:15px}
 .foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 #copy{height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--s2);font-weight:600;font-size:14px}
+#unsent{width:100%;margin:0;padding:12px 14px;border-radius:14px;background:rgb(255 138 92/.14);border:1px solid rgb(255 138 92/.5);color:var(--warn);font-weight:700;font-size:15px;text-align:center}
+#unsent[hidden]{display:none}
 #toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom,0px));transform:translate(-50%,180%);background:var(--ink);color:var(--bg);border-radius:14px;padding:13px 18px;width:min(92vw,420px);transition:transform .25s cubic-bezier(.2,.9,.3,1.2);z-index:5;font-weight:600;text-align:center;box-shadow:0 16px 40px rgb(0 0 0/.5)}
 #toast.on{transform:translate(-50%,0)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -111,7 +113,9 @@ label.k{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bo
   <p id="hint">Chọn tuyến để bắt đầu ghi điểm dừng</p>
   <div id="cpwrap" hidden>
     <div class="ring"><button id="cp" type="button"><b id="cpRoute">T1</b><span id="cpNext">Điểm dừng</span></button></div>
-    <div id="last"></div>  </div>
+    <div id="last"></div>
+    <p id="unsent" role="alert" hidden></p>
+  </div>
 
   <section id="log">
     <div class="bar">
@@ -169,7 +173,21 @@ let editing=false,pin=null,sel=new Set(),shownIds=[],locs=new Map();  // editing
 
 /* ---- bộ nhớ trên máy: hàng chờ gửi + chế độ không có Supabase ---- */
 const loadLocal=()=>{try{return JSON.parse(localStorage.getItem(LS)||'[]')}catch{return []}};
-const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(local))}catch{}};
+const gone=new Set();  // id đã chủ động bỏ khỏi máy, không nhận lại từ bộ nhớ
+const keepOnly=ok=>{local=local.filter(e=>{if(ok(e))return true;gone.add(e.id);return false})};
+function saveLocal(){
+  // link có thể đang mở ở hai tab: gộp với bản trong bộ nhớ, không ghi đè điểm của tab kia
+  const mine=new Map(local.map(e=>[e.id,e]));
+  loadLocal().forEach(d=>{
+    const e=mine.get(d.id);
+    if(!e){if(!gone.has(d.id))local.push(d);return}
+    if(d.synced)e.synced=true;
+    if(d.locSynced)e.locSynced=true;
+    if(e.lat==null&&d.lat!=null){e.lat=d.lat;e.lng=d.lng;e.acc=d.acc}
+  });
+  try{localStorage.setItem(LS,JSON.stringify(local))}catch{}
+  mirror();
+}
 let local=loadLocal();
 local.forEach(e=>{if(e.geo==='wait')delete e.geo});  // trang bị tải lại khi đang lấy GPS: gửi không kèm vị trí
 try{const r=localStorage.getItem(LSR);if(ROUTES.includes(r))st.route=r}catch{}
@@ -180,6 +198,35 @@ function rows(){
   if(sb) remote.forEach((v,k)=>m.set(k,v));
   local.forEach(e=>{if(!sb||!e.synced||!loaded)m.set(e.id,e)});
   return [...m.values()].filter(e=>e.day===st.day&&ROUTES.includes(e.route)).sort((a,b)=>b.at-a.at);
+}
+
+/* ---- chép hàng chờ sang IndexedDB để service worker (sw.js) gửi được khi trang đã đóng ---- */
+let mirrorBusy=false,mirrorAgain=false,swReg=null;
+const openDb=()=>new Promise((ok,no)=>{
+  const q=indexedDB.open('cp-queue',1);
+  q.onupgradeneeded=()=>q.result.createObjectStore('q',{keyPath:'id'});
+  q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);
+});
+async function mirror(){
+  if(!window.indexedDB)return;
+  if(mirrorBusy){mirrorAgain=true;return}
+  mirrorBusy=true;
+  try{
+    const db=await openDb();
+    try{
+      do{
+        mirrorAgain=false;const wait=pending();
+        await new Promise((ok,no)=>{
+          const t=db.transaction('q','readwrite'),o=t.objectStore('q');
+          o.clear();if(cfg)o.put({id:'_cfg',url:cfg.url,anonKey:cfg.anonKey});
+          wait.forEach(e=>o.put({...e}));
+          t.oncomplete=ok;t.onerror=t.onabort=()=>no(t.error);
+        });
+        if(wait.some(e=>!e.rejAt)&&swReg&&swReg.sync)await swReg.sync.register('cp-flush').catch(()=>{});
+      }while(mirrorAgain);
+    }finally{db.close()}
+  }catch{}
+  mirrorBusy=false;
 }
 
 /* ---- vẽ ---- */
@@ -271,29 +318,31 @@ async function pushOne(e){
     const {error,status}=await post(TABLE,{id:e.id,route:e.route,at:new Date(e.at).toISOString(),day:e.day});
     if(error&&String(error.message).includes('chua_du_2_phut')){
       // máy khác đã ghi tuyến này trong vòng 2 phút → bỏ lần bấm này
-      local=local.filter(x=>x.id!==e.id);saveLocal();renderList();
+      keepOnly(x=>x.id!==e.id);saveLocal();renderList();
       toast(`${e.route}: bỏ lần bấm ${hm(new Date(e.at))} vì chưa cách điểm dừng trước 2 phút`);
       return true;
     }
-    if(error&&error.code!=='23505')return rejected(status);
-    e.synced=true;e.sentAt=Date.now();saveLocal();if(e.day===st.day)remote.set(e.id,{id:e.id,route:e.route,at:e.at,day:e.day});
+    if(error&&error.code!=='23505'){if(!rejected(status))return false;e.rejAt=Date.now();saveLocal();return true}
+    e.synced=true;delete e.rejAt;e.sentAt=Date.now();saveLocal();if(e.day===st.day)remote.set(e.id,{id:e.id,route:e.route,at:e.at,day:e.day});
   }
   // GPS vào bảng riêng: web chỉ được thêm, không đọc được (admin đọc qua admin_locations)
   if(e.lat!=null&&!e.locSynced){
     const {error,status}=await post('checkpoint_locations',{id:e.id,lat:e.lat,lng:e.lng,acc:e.acc});
-    if(error&&!['23505','23503'].includes(error.code))return rejected(status);  // 23503: điểm dừng đã bị admin xoá
+    if(error&&!['23505','23503'].includes(error.code)){if(!rejected(status))return false;e.rejAt=Date.now();saveLocal();return true}  // 23503: điểm dừng đã bị admin xoá
     e.locSynced=true;saveLocal();
   }
   return true;
 }
+// dòng bị máy chủ từ chối: 10 phút mới thử lại một lần
+const due=()=>pending().filter(e=>!e.rejAt||Date.now()-e.rejAt>600000);
 async function flush(){
   if(!cfg)return;
   if(flushing){again=true;return}  // đang gửi: gửi thêm một lượt ngay sau đó
   flushing=true;
-  try{do{again=false;for(const e of pending())if(!await pushOne(e).catch(()=>false))break}while(again)}catch{}
+  try{do{again=false;for(const e of due())if(!await pushOne(e).catch(()=>false))break}while(again)}catch{}
   flushing=false;
   // dọn bản đã gửi cũ hơn 3 ngày khỏi máy
-  const cut=Date.now()-3*864e5;local=local.filter(e=>pending().includes(e)||e.at>cut);saveLocal();
+  const cut=Date.now()-3*864e5;keepOnly(e=>!e.synced||(e.lat!=null&&!e.locSynced)||e.at>cut);saveLocal();
   renderList();
 }
 function live(){
@@ -301,7 +350,7 @@ function live(){
     if(p.new&&p.new.day===st.day){remote.set(p.new.id,toRow(p.new));renderList();if(editing)setTimeout(fetchLocs,4000)}
   }).on('postgres_changes',{event:'DELETE',schema:'public',table:TABLE},p=>{
     const id=p.old&&p.old.id;if(!id)return;
-    remote.delete(id);sel.delete(id);local=local.filter(e=>e.id!==id);saveLocal();renderList();
+    remote.delete(id);sel.delete(id);keepOnly(e=>e.id!==id);saveLocal();renderList();
   }).subscribe();
 }
 
@@ -341,7 +390,7 @@ async function doDelete(){
     if(error){toast(String(error.message).includes('sai_mat_khau')?'Sai mật khẩu, đăng nhập admin lại':'Không xoá được, thử lại');if(String(error.message).includes('sai_mat_khau'))setEditing(false);return}
   }
   $('cyes').disabled=false;
-  local=local.filter(e=>!sel.has(e.id));saveLocal();ids.forEach(id=>remote.delete(id));
+  keepOnly(e=>!sel.has(e.id));saveLocal();ids.forEach(id=>remote.delete(id));
   sel.clear();$('confirm').hidden=true;renderList();
   toast(`Đã xoá ${ids.length} điểm dừng, số điểm dừng đã đếm lại`);
 }
@@ -357,6 +406,13 @@ function cooldown(route){
   return {left:last?GAP-(Date.now()-last):0,count:mine.length,today:st.day===today};
 }
 const mmss=ms=>{const s=Math.ceil(ms/1000);return `${Math.floor(s/60)}:${pad(s%60)}`};
+// Dải cam dưới nút: chỉ hiện khi có điểm chưa gửi được quá 10 giây
+function renderUnsent(){
+  const wait=offline?[]:local.filter(e=>!e.synced&&Date.now()-e.at>10000),bad=wait.filter(e=>e.rejAt),n=wait.length-bad.length;
+  $('unsent').hidden=!wait.length;
+  if(n)$('unsent').textContent=`Còn ${n} điểm chưa gửi · đã lưu trên máy, có mạng sẽ tự gửi. Giữ trang này mở`;
+  else if(bad.length)$('unsent').textContent=`${bad.length} điểm máy chủ không nhận (ngày ${bad[0].day.split('-').reverse().join('/')}). Chọn ngày đó, bấm Sao chép rồi gửi cho quản lý`;
+}
 function renderCp(){
   if(!st.route)return;
   const c=cooldown(st.route),b=$('cp');
@@ -388,8 +444,6 @@ function checkpoint(){
   const n=numbering(rows()).stop[e.id];
   toast(`Đã ghi ${e.route} · ${n?`Điểm dừng ${n} · `:''}${hm(now)}:${pad(now.getSeconds())}`);
   flush();
-  // chỉ báo khi có vấn đề, để tài xế không đóng trang lúc chưa gửi xong
-  setTimeout(()=>{if(!e.synced&&!offline&&local.includes(e))toast(`${e.route} ${hm(now)}: đã lưu trên máy, CHƯA gửi được. Giữ trang này mở và kiểm tra mạng`)},10000);
 }
 
 // chọn tuyến nào thì danh sách "Giờ chạy đã ghi" chỉ hiện tuyến đó (vẫn bấm chip "Tất cả" để xem hết)
@@ -436,7 +490,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){connect()
 /* ---- đồng hồ ---- */
 function tick(){
   const d=new Date();
-  renderCp();
+  renderCp();renderUnsent();
   $('clock').innerHTML=`${hm(d)}<small>:${pad(d.getSeconds())}</small>`;
   $('today').textContent=d.toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'numeric',year:'numeric'});
 }
@@ -491,6 +545,9 @@ async function connect(){
 connect();
 setInterval(()=>{if(!sb)connect()},10000);
 setInterval(()=>{flush();fetchDay()},30000);
+setInterval(()=>{if(due().length)flush()},5000);  // còn điểm chờ thì thử lại mỗi 5 giây
+addEventListener('pageshow',()=>{connect();flush()});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(g=>{swReg=g;mirror()}).catch(()=>{});
 }
 </script>
 </body>
